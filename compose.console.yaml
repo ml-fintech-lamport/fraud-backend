@@ -1,0 +1,21 @@
+# Optional local JVM limits for the complete console on a small Docker VM.
+# Development settings only; load/production sizing belongs to measured deployment work.
+x-console-jvm: &console-jvm
+  JAVA_TOOL_OPTIONS: "-Xms32m -Xmx128m -XX:MaxMetaspaceSize=128m -XX:ReservedCodeCacheSize=32m -XX:MaxDirectMemorySize=32m -Xss512k -XX:+UseSerialGC -XX:ActiveProcessorCount=2"
+services:
+  transaction-service:
+    environment: *console-jvm
+  risk-management-service:
+    environment: *console-jvm
+  auth-service:
+    environment: *console-jvm
+  customer-service:
+    environment: *console-jvm
+  api-gateway:
+    environment: *console-jvm
+  audit-service:
+    environment: *console-jvm
+  notification-service:
+    environment: *console-jvm
+  audit-migrate:
+    environment: *console-jvm

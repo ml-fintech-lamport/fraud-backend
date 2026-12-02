@@ -1,0 +1,190 @@
+openapi: 3.1.0
+info:
+  title: Internal service interfaces
+  version: 1.0.0
+paths:
+  /internal/auth/service-token:
+    post:
+      summary: Obtain service token from auth
+      x-roles: []
+      responses:
+        '200':
+          description: Success
+          content:
+            application/json:
+              schema:
+                type: object
+                required:
+                - accessToken
+                - tokenType
+                - expiresIn
+                properties:
+                  accessToken:
+                    type: string
+                  tokenType:
+                    type: string
+                  expiresIn:
+                    type: integer
+        '400':
+          description: Request rejected or service unavailable
+          content:
+            application/json:
+              schema:
+                $ref: common.v1.yaml#/components/schemas/ErrorResponse
+        '401':
+          description: Request rejected or service unavailable
+          content:
+            application/json:
+              schema:
+                $ref: common.v1.yaml#/components/schemas/ErrorResponse
+      description: 'Access: no JWT required.'
+      security: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required:
+              - clientId
+              - clientSecret
+              properties:
+                clientId:
+                  type: string
+                clientSecret:
+                  type: string
+  /internal/risk/assess:
+    post:
+      summary: Assess a transaction using active rules
+      x-roles:
+      - SERVICE
+      responses:
+        '200':
+          description: Success
+          content:
+            application/json:
+              schema:
+                $ref: common.v1.yaml#/components/schemas/DecisionResponse
+        '400':
+          description: Request rejected or service unavailable
+          content:
+            application/json:
+              schema:
+                $ref: common.v1.yaml#/components/schemas/ErrorResponse
+        '401':
+          description: Request rejected or service unavailable
+          content:
+            application/json:
+              schema:
+                $ref: common.v1.yaml#/components/schemas/ErrorResponse
+        '403':
+          description: Request rejected or service unavailable
+          content:
+            application/json:
+              schema:
+                $ref: common.v1.yaml#/components/schemas/ErrorResponse
+        '503':
+          description: Request rejected or service unavailable
+          content:
+            application/json:
+              schema:
+                $ref: common.v1.yaml#/components/schemas/ErrorResponse
+      description: 'Access: SERVICE.'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required:
+              - transactionId
+              - customerId
+              - features
+              properties:
+                transactionId:
+                  type: string
+                  maxLength: 100
+                  minLength: 1
+                  pattern: ^\S+$
+                customerId:
+                  type: string
+                  pattern: ^C-[0-9]{1,10}$
+                features:
+                  type: object
+                  minProperties: 1
+                  maxProperties: 512
+                  additionalProperties:
+                    type: number
+  /internal/alerts:
+    post:
+      summary: Receive Alertmanager webhook directly on notification-service
+      x-roles: []
+      responses:
+        '204':
+          description: Success
+        '400':
+          description: Request rejected or service unavailable
+          content:
+            application/json:
+              schema:
+                $ref: common.v1.yaml#/components/schemas/ErrorResponse
+        '401':
+          description: Request rejected or service unavailable
+          content:
+            application/json:
+              schema:
+                $ref: common.v1.yaml#/components/schemas/ErrorResponse
+        '503':
+          description: Request rejected or service unavailable
+          content:
+            application/json:
+              schema:
+                $ref: common.v1.yaml#/components/schemas/ErrorResponse
+      description: Alertmanager bearer secret required. Gateway does not forward this route.
+      security:
+      - AlertSecret: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required:
+              - alerts
+              properties:
+                alerts:
+                  type: array
+                  items:
+                    type: object
+                    required:
+                    - status
+                    properties:
+                      status:
+                        type: string
+                        enum:
+                        - firing
+                        - resolved
+                      fingerprint:
+                        type: string
+                      startsAt:
+                        type: string
+                        format: date-time
+                      labels:
+                        type: object
+                      annotations:
+                        type: object
+                    description: Firing alerts require fingerprint and startsAt. Only annotations.summary or labels.alertname
+                      is displayed.
+components:
+  schemas: {}
+  securitySchemes:
+    BearerAuth:
+      type: http
+      scheme: bearer
+      bearerFormat: JWT
+    AlertSecret:
+      type: http
+      scheme: bearer
+      description: ALERT_WEBHOOK_TOKEN
+security:
+- BearerAuth: []

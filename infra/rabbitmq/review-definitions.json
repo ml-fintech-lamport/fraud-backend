@@ -1,0 +1,227 @@
+{
+  "vhosts": [
+    {
+      "name": "fraud"
+    }
+  ],
+  "exchanges": [
+    {
+      "name": "fraud.events",
+      "vhost": "fraud",
+      "type": "topic",
+      "durable": true,
+      "auto_delete": false,
+      "internal": false,
+      "arguments": {}
+    },
+    {
+      "name": "fraud.events.dlx",
+      "vhost": "fraud",
+      "type": "topic",
+      "durable": true,
+      "auto_delete": false,
+      "internal": false,
+      "arguments": {}
+    }
+  ],
+  "queues": [
+    {
+      "name": "transaction-review.q",
+      "vhost": "fraud",
+      "durable": true,
+      "auto_delete": false,
+      "arguments": {
+        "x-dead-letter-exchange": "fraud.events.dlx",
+        "x-dead-letter-routing-key": "transaction-review.dead"
+      }
+    },
+    {
+      "name": "transaction-review.dlq",
+      "vhost": "fraud",
+      "durable": true,
+      "auto_delete": false,
+      "arguments": {}
+    },
+    {
+      "name": "audit.q",
+      "vhost": "fraud",
+      "durable": true,
+      "auto_delete": false,
+      "arguments": {
+        "x-dead-letter-exchange": "fraud.events.dlx",
+        "x-dead-letter-routing-key": "audit.q.dead"
+      }
+    },
+    {
+      "name": "audit.q.dlq",
+      "vhost": "fraud",
+      "durable": true,
+      "auto_delete": false,
+      "arguments": {}
+    },
+    {
+      "name": "notification.q",
+      "vhost": "fraud",
+      "durable": true,
+      "auto_delete": false,
+      "arguments": {
+        "x-dead-letter-exchange": "fraud.events.dlx",
+        "x-dead-letter-routing-key": "notification.q.dead"
+      }
+    },
+    {
+      "name": "notification.q.dlq",
+      "vhost": "fraud",
+      "durable": true,
+      "auto_delete": false,
+      "arguments": {}
+    },
+    {
+      "name": "customer-profile.q",
+      "vhost": "fraud",
+      "durable": true,
+      "auto_delete": false,
+      "arguments": {
+        "x-dead-letter-exchange": "fraud.events.dlx",
+        "x-dead-letter-routing-key": "customer-profile.q.dead"
+      }
+    },
+    {
+      "name": "customer-profile.q.dlq",
+      "vhost": "fraud",
+      "durable": true,
+      "auto_delete": false,
+      "arguments": {}
+    }
+  ],
+  "bindings": [
+    {
+      "source": "fraud.events",
+      "vhost": "fraud",
+      "destination": "transaction-review.q",
+      "destination_type": "queue",
+      "routing_key": "review.completed",
+      "arguments": {}
+    },
+    {
+      "source": "fraud.events.dlx",
+      "vhost": "fraud",
+      "destination": "transaction-review.dlq",
+      "destination_type": "queue",
+      "routing_key": "transaction-review.dead",
+      "arguments": {}
+    },
+    {
+      "source": "fraud.events",
+      "vhost": "fraud",
+      "destination": "audit.q",
+      "destination_type": "queue",
+      "routing_key": "transaction.evaluated",
+      "arguments": {}
+    },
+    {
+      "source": "fraud.events",
+      "vhost": "fraud",
+      "destination": "audit.q",
+      "destination_type": "queue",
+      "routing_key": "review.completed",
+      "arguments": {}
+    },
+    {
+      "source": "fraud.events",
+      "vhost": "fraud",
+      "destination": "audit.q",
+      "destination_type": "queue",
+      "routing_key": "rules.changed",
+      "arguments": {}
+    },
+    {
+      "source": "fraud.events",
+      "vhost": "fraud",
+      "destination": "audit.q",
+      "destination_type": "queue",
+      "routing_key": "user.created",
+      "arguments": {}
+    },
+    {
+      "source": "fraud.events",
+      "vhost": "fraud",
+      "destination": "audit.q",
+      "destination_type": "queue",
+      "routing_key": "user.status_changed",
+      "arguments": {}
+    },
+    {
+      "source": "fraud.events",
+      "vhost": "fraud",
+      "destination": "audit.q",
+      "destination_type": "queue",
+      "routing_key": "user.locked",
+      "arguments": {}
+    },
+    {
+      "source": "fraud.events",
+      "vhost": "fraud",
+      "destination": "audit.q",
+      "destination_type": "queue",
+      "routing_key": "customer.created",
+      "arguments": {}
+    },
+    {
+      "source": "fraud.events",
+      "vhost": "fraud",
+      "destination": "audit.q",
+      "destination_type": "queue",
+      "routing_key": "customer.updated",
+      "arguments": {}
+    },
+    {
+      "source": "fraud.events.dlx",
+      "vhost": "fraud",
+      "destination": "audit.q.dlq",
+      "destination_type": "queue",
+      "routing_key": "audit.q.dead",
+      "arguments": {}
+    },
+    {
+      "source": "fraud.events",
+      "vhost": "fraud",
+      "destination": "notification.q",
+      "destination_type": "queue",
+      "routing_key": "transaction.blocked",
+      "arguments": {}
+    },
+    {
+      "source": "fraud.events",
+      "vhost": "fraud",
+      "destination": "notification.q",
+      "destination_type": "queue",
+      "routing_key": "transaction.review",
+      "arguments": {}
+    },
+    {
+      "source": "fraud.events.dlx",
+      "vhost": "fraud",
+      "destination": "notification.q.dlq",
+      "destination_type": "queue",
+      "routing_key": "notification.q.dead",
+      "arguments": {}
+    },
+    {
+      "source": "fraud.events",
+      "vhost": "fraud",
+      "destination": "customer-profile.q",
+      "destination_type": "queue",
+      "routing_key": "transaction.evaluated",
+      "arguments": {}
+    },
+    {
+      "source": "fraud.events.dlx",
+      "vhost": "fraud",
+      "destination": "customer-profile.q.dlq",
+      "destination_type": "queue",
+      "routing_key": "customer-profile.q.dead",
+      "arguments": {}
+    }
+  ]
+}

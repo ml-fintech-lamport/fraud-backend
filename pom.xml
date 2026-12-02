@@ -1,0 +1,21 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<project xmlns="http://maven.apache.org/POM/4.0.0" xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance" xsi:schemaLocation="http://maven.apache.org/POM/4.0.0 https://maven.apache.org/xsd/maven-4.0.0.xsd">
+  <modelVersion>4.0.0</modelVersion>
+  <parent>
+    <groupId>org.springframework.boot</groupId><artifactId>spring-boot-starter-parent</artifactId><version>4.1.2</version><relativePath/>
+  </parent>
+  <groupId>ma.antifraud</groupId><artifactId>antifraud-backend</artifactId><version>0.1.0-SNAPSHOT</version><packaging>pom</packaging>
+  <name>Antifraud backend</name>
+  <properties><java.version>21</java.version></properties>
+  <modules>
+    <module>libraries/fraud-outbox</module>
+    <module>services/transaction-service</module>
+    <module>services/risk-management-service</module>
+    <module>backend_FinTech/auth-service</module>
+    <module>backend_FinTech/customer-service</module>
+    <module>backend_FinTech/api-gateway</module>
+    <module>libraries/fraud-consumer-support</module>
+    <module>backend_FinTech/audit-service</module>
+    <module>backend_FinTech/notification-service</module>
+  </modules>
+</project>

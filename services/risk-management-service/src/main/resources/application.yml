@@ -1,0 +1,79 @@
+spring:
+  application:
+    name: risk-management-service
+  datasource:
+    url: ${DB_URL:jdbc:postgresql://localhost:5432/risk_db}
+    username: ${DB_USER}
+    password: ${DB_PASSWORD}
+    hikari:
+      maximum-pool-size: 5
+      minimum-idle: 5
+      connection-timeout: 2000
+  jpa:
+    open-in-view: false
+    hibernate:
+      ddl-auto: validate
+    properties:
+      hibernate.jdbc.time_zone: UTC
+  flyway:
+    enabled: true
+server:
+  port: 8082
+  shutdown: graceful
+  error:
+    include-stacktrace: never
+    include-message: never
+risk:
+  rules:
+    max-page-size: ${RULES_MAX_PAGE_SIZE:100}
+  review:
+    max-page-size: ${REVIEW_MAX_PAGE_SIZE:100}
+    allowed-comments: ${REVIEW_ALLOWED_COMMENTS:}
+  ml:
+    predict-url: ${ML_PREDICT_URL:http://localhost:8000/predict}
+    connect-timeout: ${ML_CONNECT_TIMEOUT:500ms}
+    request-timeout: ${ML_REQUEST_TIMEOUT:1500ms}
+    circuit-breaker:
+      window-size: ${ML_CIRCUIT_WINDOW_SIZE:10}
+      minimum-calls: ${ML_CIRCUIT_MINIMUM_CALLS:5}
+      failure-threshold: ${ML_CIRCUIT_FAILURE_THRESHOLD:50}
+      open-wait: ${ML_CIRCUIT_OPEN_WAIT:30s}
+      half-open-calls: ${ML_CIRCUIT_HALF_OPEN_CALLS:2}
+management:
+  endpoints:
+    web:
+      exposure:
+        include: health,prometheus
+  endpoint:
+    health:
+      show-details: never
+      probes:
+        enabled: true
+      group:
+        readiness:
+          include: readinessState,db
+        liveness:
+          include: livenessState
+outbox:
+  enabled: ${OUTBOX_ENABLED:false}
+  routing-keys: ${OUTBOX_ROUTING_KEYS:}
+  exchange: ${OUTBOX_EXCHANGE:fraud.events}
+  batch-size: ${OUTBOX_BATCH_SIZE:20}
+  poll-interval: ${OUTBOX_POLL_INTERVAL:1000ms}
+  confirm-timeout: ${OUTBOX_CONFIRM_TIMEOUT:2s}
+  transaction-timeout-seconds: ${OUTBOX_TRANSACTION_TIMEOUT_SECONDS:60}
+  retention-days: ${OUTBOX_RETENTION_DAYS:0}
+  cleanup-interval: ${OUTBOX_CLEANUP_INTERVAL:1h}
+  rabbit:
+    host: ${RABBITMQ_HOST:localhost}
+    port: ${RABBITMQ_PORT:5672}
+    virtual-host: ${RABBITMQ_VHOST:fraud}
+    username: ${RABBITMQ_USER}
+    password: ${RABBITMQ_PASSWORD}
+    connection-timeout: ${RABBITMQ_CONNECTION_TIMEOUT:2s}
+
+auth:
+  jwt:
+    public-keys-dir: ${JWT_PUBLIC_KEYS_DIR:}
+    issuer: ${JWT_ISSUER:fraud-auth}
+    audience: ${JWT_AUDIENCE:fraud-platform}
