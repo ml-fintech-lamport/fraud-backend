@@ -1,6 +1,6 @@
 # Backend team handoff
 
-Updated 2 December 2026. Person A delivers transaction processing, risk and review, ML inference and the reusable outbox relay. Person B delivers the gateway, identity, customer profiles, audit and notifications. All five B services participate in the local integration.
+Updated 4 December 2026. Person A delivers transaction processing, risk and review, ML inference and the reusable outbox relay. Person B delivers the gateway, identity, customer profiles, audit and notifications. All five B services participate in the local integration.
 
 ## Run the team demo
 
@@ -95,4 +95,6 @@ docker compose --profile apps --profile console build
 python3 scripts/verify_http_integration.py --review-only --console
 ```
 
-The last command creates a separate disposable Compose project. Omit `--review-only` for the additional service-outage checks. Use Java 21 for the Maven build. A clean build removes the old auth and customer relay classes when upgrading an existing checkout. Docker Compose build and startup on a clean Docker engine are the remaining packaging check for this delivery. The authenticated flow, redelivery, database permissions and all three fixture cases passed against isolated PostgreSQL and RabbitMQ. Optional SMTP recovered after a temporary failure and sent a permanently failed notification to the DLQ while its dashboard row stayed visible. All six API specifications and seven live gateway response shapes were validated.
+The last command creates a separate disposable Compose project. Omit `--review-only` for the additional service-outage checks. Use Java 21 for the Maven build. A clean build removes the old auth and customer relay classes when upgrading an existing checkout. The authenticated flow, redelivery, database permissions and all three fixture cases passed against isolated PostgreSQL and RabbitMQ. Optional SMTP recovered after a temporary failure and sent a permanently failed notification to the DLQ while its dashboard row stayed visible. All six API specifications and seven live gateway response shapes were validated.
+
+On 4 December 2026, GitHub Actions ran `python3 scripts/team_demo.py` from a fresh backend checkout with frontend release `v0.1.0`. Chrome signed in as ADMIN, submitted the synthetic approval case and opened the saved transaction in the ledger. Its decision was `APPROVE` and its reason was `LOW_RISK`. [Passing demo run](https://github.com/ml-fintech-lamport/fraud-backend/actions/runs/47365382487)
