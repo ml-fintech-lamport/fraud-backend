@@ -72,7 +72,7 @@ for port in 9090 8081 8082 8083 8084; do
 done
 curl -fsS http://localhost:8000/health
 curl -i http://localhost:8000/ready
-docker compose exec -T rabbitmq rabbitmq-diagnostics -q ping
+docker compose exec -T --user rabbitmq rabbitmq rabbitmq-diagnostics -q ping
 ```
 
 Expect Java readiness `UP`. ML `/health` 200 with `/ready` 503 is the expected missing-model state, even when Docker reports ML healthy: its healthcheck tests liveness only.

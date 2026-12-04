@@ -40,7 +40,8 @@ services:
       - ./infra/rabbitmq/rabbitmq.conf:/etc/rabbitmq/rabbitmq.conf:ro
       - ./.secrets/rabbitmq/definitions.json:/etc/rabbitmq/review-definitions.json:ro
     healthcheck:
-      test: ["CMD", "rabbitmq-diagnostics", "-q", "ping"]
+      # Wait for the broker to write its cookie before running the probe as its service user.
+      test: ["CMD-SHELL", "test -s /var/lib/rabbitmq/.erlang.cookie && exec docker-entrypoint.sh rabbitmq-diagnostics -q ping"]
       interval: 10s
       timeout: 5s
       retries: 10
