@@ -1,0 +1,6 @@
+fastapi==0.162.0
+# With this ASGI stack, 1.46.0 raises TypeError during HTTP requests.
+opentelemetry-api==1.45.3
+pydantic==2.14.3
+uvicorn==0.54.0
+prometheus-client==0.26.0

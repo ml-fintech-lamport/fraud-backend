@@ -1,0 +1,39 @@
+{
+  "modelVersion": "synthetic-team-demo-v1",
+  "rulesVersion": 1,
+  "cases": [
+    {
+      "id": "approve",
+      "sampleId": 1,
+      "customerId": "C-0001",
+      "kind": "sample",
+      "expected": {
+        "httpStatus": 200,
+        "decision": "APPROVE",
+        "reason": "LOW_RISK"
+      }
+    },
+    {
+      "id": "block",
+      "sampleId": 2,
+      "customerId": "C-0002",
+      "kind": "sample",
+      "expected": {
+        "httpStatus": 200,
+        "decision": "BLOCK",
+        "reason": "HIGH_PROBABILITY"
+      }
+    },
+    {
+      "id": "review",
+      "sampleId": 3,
+      "customerId": "C-0003",
+      "kind": "sample",
+      "expected": {
+        "httpStatus": 200,
+        "decision": "REVIEW",
+        "reason": "HIGH_UNCERTAINTY"
+      }
+    }
+  ]
+}

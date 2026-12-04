@@ -1,0 +1,334 @@
+name: antifraud-local
+services:
+  postgres:
+    image: postgres:17-alpine
+    environment:
+      POSTGRES_PASSWORD: ${POSTGRES_ADMIN_PASSWORD:?Run python3 scripts/init_local_env.py}
+      TRANSACTION_DB_PASSWORD: ${TRANSACTION_DB_PASSWORD:?Missing transaction DB password}
+      RISK_DB_PASSWORD: ${RISK_DB_PASSWORD:?Missing risk DB password}
+      AUDIT_OWNER_PASSWORD: ${AUDIT_OWNER_PASSWORD:?Run local initialization}
+      AUDIT_DB_PASSWORD: ${AUDIT_DB_PASSWORD:?Run local initialization}
+      NOTIFICATION_DB_PASSWORD: ${NOTIFICATION_DB_PASSWORD:?Run local initialization}
+      BACKUP_DB_PASSWORD: ${BACKUP_DB_PASSWORD:?Run local initialization}
+      AUTH_DB_PASSWORD: ${AUTH_DB_PASSWORD:?Run python3 scripts/init_local_env.py}
+      CUSTOMER_DB_PASSWORD: ${CUSTOMER_DB_PASSWORD:?Run python3 scripts/init_local_env.py}
+    ports:
+      - "127.0.0.1:5432:5432"
+    volumes:
+      - postgres-data:/var/lib/postgresql/data
+      - ./infra/postgres/01-databases.sql:/docker-entrypoint-initdb.d/01-databases.sql:ro
+      - ./infra/postgres/02-fintech-databases.sql:/docker-entrypoint-initdb.d/02-fintech-databases.sql:ro
+      - ./infra/postgres/03-event-services.sql:/docker-entrypoint-initdb.d/03-event-services.sql:ro
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -h 127.0.0.1 -U postgres"]
+      interval: 5s
+      timeout: 3s
+      retries: 20
+
+  rabbitmq:
+    image: rabbitmq:4-management-alpine
+    hostname: ${RABBITMQ_HOSTNAME:-rabbitmq}
+    environment:
+      RABBITMQ_DEFAULT_USER: ${RABBITMQ_USER:?Missing RabbitMQ user}
+      RABBITMQ_DEFAULT_PASS: ${RABBITMQ_PASSWORD:?Missing RabbitMQ password}
+      RABBITMQ_DEFAULT_VHOST: fraud
+    ports:
+      - "127.0.0.1:5672:5672"
+      - "127.0.0.1:15672:15672"
+    volumes:
+      - rabbitmq-data:/var/lib/rabbitmq
+      - ./infra/rabbitmq/rabbitmq.conf:/etc/rabbitmq/rabbitmq.conf:ro
+      - ./.secrets/rabbitmq/definitions.json:/etc/rabbitmq/review-definitions.json:ro
+    healthcheck:
+      # Wait for the broker to write its cookie before running the probe as its service user.
+      test: ["CMD-SHELL", "test -s /var/lib/rabbitmq/.erlang.cookie && exec env RABBITMQ_CTL_ERL_ARGS='+S 1:1 +SDcpu 1:1 +SDio 1 +A 1' docker-entrypoint.sh rabbitmq-diagnostics -q ping"]
+      interval: 30s
+      timeout: 25s
+      start_period: 30s
+      retries: 10
+
+  transaction-service:
+    profiles: [apps]
+    build:
+      context: .
+      dockerfile: services/transaction-service/Dockerfile
+    environment:
+      DB_URL: jdbc:postgresql://postgres:5432/transaction_db
+      DB_USER: transaction_app
+      DB_PASSWORD: ${TRANSACTION_DB_PASSWORD:?Missing transaction DB password}
+      JWT_PUBLIC_KEYS_DIR: /keys/public
+      AUTH_TOKEN_URL: http://auth-service:8084/internal/auth/service-token
+      CUSTOMER_URL: http://customer-service:8083/api/v1/customers
+      RISK_ASSESS_URL: http://risk-management-service:8082/internal/risk/assess
+      SERVICE_CLIENT_SECRET: ${BOOTSTRAP_SERVICE_TRANSACTION_PASSWORD:?Missing service credential}
+      AUTH_HTTP_TIMEOUT: ${AUTH_HTTP_TIMEOUT:-3s}
+      BACKEND_HTTP_TIMEOUT: ${BACKEND_HTTP_TIMEOUT:-1s}
+      RISK_HTTP_TIMEOUT: ${RISK_HTTP_TIMEOUT:-3s}
+      EVALUATION_LEASE: ${EVALUATION_LEASE:-30s}
+      REVIEW_CONSUMER_ENABLED: ${REVIEW_CONSUMER_ENABLED:-true}
+      RABBITMQ_HOST: rabbitmq
+      RABBITMQ_USER: svc-transaction
+      RABBITMQ_PASSWORD: ${TRANSACTION_RABBIT_PASSWORD:?Run local initialization}
+    volumes:
+      - ./.secrets/jwt/public:/keys/public:ro
+    ports:
+      - "127.0.0.1:8081:8081"
+    depends_on:
+      postgres:
+        condition: service_healthy
+      rabbitmq:
+        condition: service_healthy
+
+  risk-management-service:
+    profiles: [apps]
+    build:
+      context: .
+      dockerfile: services/risk-management-service/Dockerfile
+    environment:
+      DB_URL: jdbc:postgresql://postgres:5432/risk_db
+      DB_USER: risk_app
+      DB_PASSWORD: ${RISK_DB_PASSWORD:?Missing risk DB password}
+      JWT_PUBLIC_KEYS_DIR: /keys/public
+      ML_PREDICT_URL: http://ml-service:8000/predict
+      ML_CONNECT_TIMEOUT: ${ML_CONNECT_TIMEOUT:-500ms}
+      ML_REQUEST_TIMEOUT: ${ML_REQUEST_TIMEOUT:-1500ms}
+      ML_CIRCUIT_WINDOW_SIZE: ${ML_CIRCUIT_WINDOW_SIZE:-10}
+      ML_CIRCUIT_MINIMUM_CALLS: ${ML_CIRCUIT_MINIMUM_CALLS:-5}
+      ML_CIRCUIT_FAILURE_THRESHOLD: ${ML_CIRCUIT_FAILURE_THRESHOLD:-50}
+      ML_CIRCUIT_OPEN_WAIT: ${ML_CIRCUIT_OPEN_WAIT:-30s}
+      ML_CIRCUIT_HALF_OPEN_CALLS: ${ML_CIRCUIT_HALF_OPEN_CALLS:-2}
+      RULES_MAX_PAGE_SIZE: ${RULES_MAX_PAGE_SIZE:-100}
+      REVIEW_MAX_PAGE_SIZE: ${REVIEW_MAX_PAGE_SIZE:-100}
+      REVIEW_ALLOWED_COMMENTS: ${REVIEW_ALLOWED_COMMENTS:-}
+      OUTBOX_ENABLED: ${OUTBOX_ENABLED:-true}
+      OUTBOX_ROUTING_KEYS: ${OUTBOX_ROUTING_KEYS:-review.completed,transaction.evaluated,transaction.review,transaction.blocked,rules.changed}
+      OUTBOX_RETENTION_DAYS: "0"
+      RABBITMQ_HOST: rabbitmq
+      RABBITMQ_USER: svc-risk
+      RABBITMQ_PASSWORD: ${RISK_RABBIT_PASSWORD:?Run local initialization}
+    volumes:
+      - ./.secrets/jwt/public:/keys/public:ro
+    ports:
+      - "127.0.0.1:8082:8082"
+    depends_on:
+      postgres:
+        condition: service_healthy
+      rabbitmq:
+        condition: service_healthy
+
+
+  auth-service:
+    profiles: [apps]
+    build:
+      context: .
+      dockerfile: backend_FinTech/auth-service/Dockerfile
+    user: "${LOCAL_UID:?Run local initialization}:${LOCAL_GID:?Run local initialization}"
+    environment:
+      DB_URL: jdbc:postgresql://postgres:5432/auth_db
+      DB_USER: auth_app
+      DB_PASSWORD: ${AUTH_DB_PASSWORD:?Missing auth DB password}
+      JWT_PRIVATE_KEY_PATH: /keys/private.pem
+      JWT_PUBLIC_KEY_PATH: /keys/public/k1.pem
+      JWT_ACTIVE_KID: k1
+      BOOTSTRAP_SYSTEM_PASSWORD: ${BOOTSTRAP_SYSTEM_PASSWORD:?Missing system password}
+      BOOTSTRAP_ANALYST_PASSWORD: ${BOOTSTRAP_ANALYST_PASSWORD:?Missing analyst password}
+      BOOTSTRAP_ADMIN_PASSWORD: ${BOOTSTRAP_ADMIN_PASSWORD:?Missing admin password}
+      BOOTSTRAP_SERVICE_TRANSACTION_PASSWORD: ${BOOTSTRAP_SERVICE_TRANSACTION_PASSWORD:?Missing service credential}
+      IMPORTED_OUTBOX_ENABLED: ${IMPORTED_OUTBOX_ENABLED:-true}
+      RABBITMQ_HOST: rabbitmq
+      RABBITMQ_USER: svc-auth
+      RABBITMQ_PASSWORD: ${AUTH_RABBIT_PASSWORD:?Run local initialization}
+    volumes:
+      - ./.secrets/jwt/k1-private.pem:/keys/private.pem:ro
+      - ./.secrets/jwt/public:/keys/public:ro
+    ports:
+      - "127.0.0.1:8084:8084"
+    depends_on:
+      postgres:
+        condition: service_healthy
+
+  customer-service:
+    profiles: [apps]
+    build:
+      context: .
+      dockerfile: backend_FinTech/customer-service/Dockerfile
+    environment:
+      DB_URL: jdbc:postgresql://postgres:5432/customer_db
+      CUSTOMER_PROFILE_CONSUMER_ENABLED: ${CUSTOMER_PROFILE_CONSUMER_ENABLED:-true}
+      RISK_MEDIUM_THRESHOLD: ${RISK_MEDIUM_THRESHOLD:-3}
+      RISK_HIGH_THRESHOLD: ${RISK_HIGH_THRESHOLD:-10}
+      DB_USER: customer_app
+      DB_PASSWORD: ${CUSTOMER_DB_PASSWORD:?Missing customer DB password}
+      JWT_PUBLIC_KEY_PATH: /keys/public/k1.pem
+      IMPORTED_OUTBOX_ENABLED: ${IMPORTED_OUTBOX_ENABLED:-true}
+      RABBITMQ_HOST: rabbitmq
+      RABBITMQ_USER: svc-customer
+      RABBITMQ_PASSWORD: ${CUSTOMER_RABBIT_PASSWORD:?Run local initialization}
+    volumes:
+      - ./.secrets/jwt/public:/keys/public:ro
+    ports:
+      - "127.0.0.1:8083:8083"
+    depends_on:
+      postgres:
+        condition: service_healthy
+
+  audit-migrate:
+    profiles: [apps]
+    image: ${AUDIT_IMAGE:-antifraud-local-audit-service}
+    pull_policy: never
+    command: ["--migrate"]
+    environment:
+      DB_URL: jdbc:postgresql://postgres:5432/audit_db
+      DB_USER: audit_owner
+      DB_PASSWORD: ${AUDIT_OWNER_PASSWORD:?Run local initialization}
+    depends_on:
+      postgres:
+        condition: service_healthy
+
+  audit-service:
+    profiles: [apps]
+    image: ${AUDIT_IMAGE:-antifraud-local-audit-service}
+    build:
+      context: .
+      dockerfile: backend_FinTech/audit-service/Dockerfile
+    environment:
+      DB_URL: jdbc:postgresql://postgres:5432/audit_db
+      DB_USER: audit_app
+      DB_PASSWORD: ${AUDIT_DB_PASSWORD:?Run local initialization}
+      JWT_PUBLIC_KEYS_DIR: /keys/public
+      RABBITMQ_HOST: rabbitmq
+      RABBITMQ_USER: svc-audit
+      RABBITMQ_PASSWORD: ${AUDIT_RABBIT_PASSWORD:?Run local initialization}
+    volumes:
+      - ./.secrets/jwt/public:/keys/public:ro
+    ports:
+      - "127.0.0.1:8085:8085"
+    depends_on:
+      postgres:
+        condition: service_healthy
+      rabbitmq:
+        condition: service_healthy
+      audit-migrate:
+        condition: service_completed_successfully
+
+  notification-service:
+    profiles: [apps]
+    build:
+      context: .
+      dockerfile: backend_FinTech/notification-service/Dockerfile
+    environment:
+      DB_URL: jdbc:postgresql://postgres:5432/notification_db
+      DB_USER: notification_app
+      DB_PASSWORD: ${NOTIFICATION_DB_PASSWORD:?Run local initialization}
+      JWT_PUBLIC_KEYS_DIR: /keys/public
+      RABBITMQ_HOST: rabbitmq
+      RABBITMQ_USER: svc-notification
+      RABBITMQ_PASSWORD: ${NOTIFICATION_RABBIT_PASSWORD:?Run local initialization}
+      ALERT_WEBHOOK_TOKEN: ${ALERT_WEBHOOK_TOKEN:?Run local initialization}
+      NOTIFICATIONS_EMAIL_ENABLED: ${NOTIFICATIONS_EMAIL_ENABLED:-false}
+      MAIL_HOST: ${MAIL_HOST:-localhost}
+      MAIL_PORT: ${MAIL_PORT:-1025}
+      MAIL_FROM: ${MAIL_FROM:-antifraud@localhost}
+      MAIL_TO: ${MAIL_TO:-analysts@localhost}
+      SEND_MAX_ATTEMPTS: ${SEND_MAX_ATTEMPTS:-3}
+      RETENTION_DAYS: ${RETENTION_DAYS:-30}
+    volumes:
+      - ./.secrets/jwt/public:/keys/public:ro
+    ports:
+      - "127.0.0.1:8086:8086"
+    depends_on:
+      postgres:
+        condition: service_healthy
+      rabbitmq:
+        condition: service_healthy
+
+  api-gateway:
+    profiles: [apps]
+    build:
+      context: ./backend_FinTech/api-gateway
+    environment:
+      JWT_PUBLIC_KEYS_DIR: /keys/public
+      AUTH_URL: http://auth-service:8084
+      CUSTOMER_URL: http://customer-service:8083
+      TRANSACTION_URL: http://transaction-service:8081
+      RISK_URL: http://risk-management-service:8082
+      GATEWAY_ALLOWED_ORIGINS: ${GATEWAY_ALLOWED_ORIGINS:-}
+      AUDIT_URL: http://audit-service:8085
+      NOTIFICATION_URL: http://notification-service:8086
+      SIMULATOR_URL: http://simulator-control:8087
+    volumes:
+      - ./.secrets/jwt/public:/keys/public:ro
+    ports:
+      - "127.0.0.1:${GATEWAY_PORT:-8080}:8080"
+      - "127.0.0.1:9090:9090"
+
+  ml-service:
+    profiles: [apps]
+    build:
+      context: .
+      dockerfile: services/ml-service/Dockerfile
+    environment:
+      MODEL_ADAPTER: ${MODEL_ADAPTER:-}
+      MODEL_PATH: /models
+    volumes:
+      - ./services/ml-service/models:/models:ro
+    ports:
+      - "127.0.0.1:8000:8000"
+    healthcheck:
+      test: ["CMD", "python", "-c", "import urllib.request; urllib.request.urlopen('http://localhost:8000/health', timeout=2)"]
+      interval: 10s
+      timeout: 3s
+      retries: 5
+
+  simulator-control:
+    profiles: [console]
+    build:
+      context: .
+      dockerfile: services/simulator-control/Dockerfile
+    environment:
+      SIM_GATEWAY_URL: http://api-gateway:8080
+      SIM_USER: system@bank.internal
+      SIM_PASSWORD: ${BOOTSTRAP_SYSTEM_PASSWORD:?Run local initialization}
+      JWT_PUBLIC_KEYS_DIR: /keys/public
+      SIM_DATA_DIR: /data
+      SIM_REPORT_DIR: /reports
+      SIM_MAX_RATE: ${SIM_MAX_RATE:-20}
+      SIM_MAX_DURATION: ${SIM_MAX_DURATION:-300}
+      SIM_ALLOW_LOAD: ${SIM_ALLOW_LOAD:-false}
+      SIM_WORKERS: ${SIM_WORKERS:-8}
+    volumes:
+      - ./.secrets/jwt/public:/keys/public:ro
+      - ./simulator/data:/data:ro
+      - simulator-reports:/reports
+    read_only: true
+    cap_drop: [ALL]
+    security_opt: [no-new-privileges:true]
+    tmpfs: [/tmp]
+    mem_limit: 256m
+    depends_on:
+      api-gateway:
+        condition: service_started
+    healthcheck:
+      test: ["CMD", "python", "-c", "import urllib.request; urllib.request.urlopen('http://localhost:8087/health', timeout=2)"]
+      interval: 10s
+      timeout: 3s
+      retries: 5
+
+  frontend:
+    profiles: [console]
+    image: ${FRONTEND_IMAGE:-ghcr.io/ml-fintech-lamport/fraud-frontend:0.1.0}
+    ports:
+      - "127.0.0.1:5173:8088"
+    read_only: true
+    cap_drop: [ALL]
+    security_opt: [no-new-privileges:true]
+    tmpfs: [/tmp]
+    mem_limit: 64m
+    depends_on:
+      api-gateway:
+        condition: service_started
+
+volumes:
+  postgres-data:
+  rabbitmq-data:
+  simulator-reports:

@@ -1,0 +1,24 @@
+# Local secrets and generated artifacts
+.env
+.env.*
+!.env.example
+.secrets/
+*.pem
+*.key
+**/target/
+**/.venv/
+**/__pycache__/
+**/.pytest_cache/
+*.pyc
+.idea/
+*.iml
+**/node_modules/
+simulator/data/
+simulator/reports/
+simulator/report.json
+services/ml-service/models/*
+!services/ml-service/models/.gitkeep
+
+# Empty command-line redirect artifacts in the imported workspaces
+**/-Body
+**/-ContentType

@@ -1,0 +1,536 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "Backend event envelope v1",
+  "type": "object",
+  "required": [
+    "event_id",
+    "type",
+    "schema_version",
+    "occurred_at",
+    "trace_id",
+    "payload"
+  ],
+  "properties": {
+    "event_id": {
+      "type": "string",
+      "format": "uuid"
+    },
+    "type": {
+      "enum": [
+        "transaction.evaluated",
+        "transaction.blocked",
+        "transaction.review",
+        "review.completed",
+        "rules.changed",
+        "user.created",
+        "user.status_changed",
+        "user.locked",
+        "customer.created",
+        "customer.updated"
+      ]
+    },
+    "schema_version": {
+      "const": 1
+    },
+    "occurred_at": {
+      "type": "string",
+      "format": "date-time"
+    },
+    "trace_id": {
+      "type": "string",
+      "pattern": "^[A-Za-z0-9_-]{1,64}$"
+    },
+    "payload": {
+      "type": "object"
+    }
+  },
+  "additionalProperties": false,
+  "allOf": [
+    {
+      "if": {
+        "properties": {
+          "type": {
+            "const": "transaction.evaluated"
+          }
+        }
+      },
+      "then": {
+        "properties": {
+          "payload": {
+            "type": "object",
+            "required": [
+              "transaction_id",
+              "customer_id",
+              "decision",
+              "reason",
+              "probability",
+              "uncertainty",
+              "model_version",
+              "rules_version"
+            ],
+            "properties": {
+              "transaction_id": {
+                "type": "string",
+                "minLength": 1,
+                "maxLength": 100,
+                "pattern": "^\\S+$"
+              },
+              "customer_id": {
+                "type": "string",
+                "pattern": "^C-[0-9]{1,10}$"
+              },
+              "decision": {
+                "enum": [
+                  "APPROVE",
+                  "BLOCK",
+                  "REVIEW"
+                ]
+              },
+              "reason": {
+                "enum": [
+                  "LOW_RISK",
+                  "HIGH_PROBABILITY",
+                  "HIGH_UNCERTAINTY",
+                  "FALLBACK"
+                ]
+              },
+              "probability": {
+                "anyOf": [
+                  {
+                    "type": "number",
+                    "minimum": 0,
+                    "maximum": 1
+                  },
+                  {
+                    "type": "null"
+                  }
+                ]
+              },
+              "uncertainty": {
+                "anyOf": [
+                  {
+                    "type": "number",
+                    "minimum": 0,
+                    "maximum": 1
+                  },
+                  {
+                    "type": "null"
+                  }
+                ]
+              },
+              "model_version": {
+                "anyOf": [
+                  {
+                    "type": "string"
+                  },
+                  {
+                    "type": "null"
+                  }
+                ]
+              },
+              "rules_version": {
+                "type": "integer",
+                "minimum": 1
+              }
+            },
+            "additionalProperties": false
+          }
+        }
+      }
+    },
+    {
+      "if": {
+        "properties": {
+          "type": {
+            "const": "transaction.blocked"
+          }
+        }
+      },
+      "then": {
+        "properties": {
+          "payload": {
+            "type": "object",
+            "required": [
+              "transaction_id",
+              "reason"
+            ],
+            "properties": {
+              "transaction_id": {
+                "type": "string",
+                "minLength": 1,
+                "maxLength": 100,
+                "pattern": "^\\S+$"
+              },
+              "reason": {
+                "enum": [
+                  "HIGH_PROBABILITY"
+                ]
+              }
+            },
+            "additionalProperties": false
+          }
+        }
+      }
+    },
+    {
+      "if": {
+        "properties": {
+          "type": {
+            "const": "transaction.review"
+          }
+        }
+      },
+      "then": {
+        "properties": {
+          "payload": {
+            "type": "object",
+            "required": [
+              "transaction_id",
+              "case_id",
+              "reason"
+            ],
+            "properties": {
+              "transaction_id": {
+                "type": "string",
+                "minLength": 1,
+                "maxLength": 100,
+                "pattern": "^\\S+$"
+              },
+              "case_id": {
+                "type": "integer",
+                "minimum": 1
+              },
+              "reason": {
+                "enum": [
+                  "HIGH_UNCERTAINTY",
+                  "FALLBACK"
+                ]
+              }
+            },
+            "additionalProperties": false
+          }
+        }
+      }
+    },
+    {
+      "if": {
+        "properties": {
+          "type": {
+            "const": "review.completed"
+          }
+        }
+      },
+      "then": {
+        "properties": {
+          "payload": {
+            "type": "object",
+            "required": [
+              "transaction_id",
+              "case_id",
+              "analyst_id",
+              "final_decision",
+              "comment"
+            ],
+            "properties": {
+              "transaction_id": {
+                "type": "string",
+                "minLength": 1,
+                "maxLength": 100,
+                "pattern": "^\\S+$"
+              },
+              "case_id": {
+                "type": "integer",
+                "minimum": 1
+              },
+              "analyst_id": {
+                "type": "string",
+                "maxLength": 100
+              },
+              "final_decision": {
+                "enum": [
+                  "APPROVED",
+                  "REJECTED"
+                ]
+              },
+              "comment": {
+                "type": "string",
+                "maxLength": 500
+              }
+            },
+            "additionalProperties": false
+          }
+        }
+      }
+    },
+    {
+      "if": {
+        "properties": {
+          "type": {
+            "const": "rules.changed"
+          }
+        }
+      },
+      "then": {
+        "properties": {
+          "payload": {
+            "type": "object",
+            "required": [
+              "version",
+              "author",
+              "old_thresholds",
+              "new_thresholds"
+            ],
+            "properties": {
+              "version": {
+                "type": "integer",
+                "minimum": 1
+              },
+              "author": {
+                "type": "string",
+                "maxLength": 100
+              },
+              "old_thresholds": {
+                "anyOf": [
+                  {
+                    "type": "object",
+                    "required": [
+                      "probability_threshold",
+                      "uncertainty_threshold"
+                    ],
+                    "properties": {
+                      "probability_threshold": {
+                        "type": "number",
+                        "minimum": 0,
+                        "maximum": 1
+                      },
+                      "uncertainty_threshold": {
+                        "type": "number",
+                        "minimum": 0,
+                        "maximum": 1
+                      }
+                    },
+                    "additionalProperties": false
+                  },
+                  {
+                    "type": "null"
+                  }
+                ]
+              },
+              "new_thresholds": {
+                "type": "object",
+                "required": [
+                  "probability_threshold",
+                  "uncertainty_threshold"
+                ],
+                "properties": {
+                  "probability_threshold": {
+                    "type": "number",
+                    "minimum": 0,
+                    "maximum": 1
+                  },
+                  "uncertainty_threshold": {
+                    "type": "number",
+                    "minimum": 0,
+                    "maximum": 1
+                  }
+                },
+                "additionalProperties": false
+              }
+            },
+            "additionalProperties": false
+          }
+        }
+      }
+    },
+    {
+      "if": {
+        "properties": {
+          "type": {
+            "const": "user.created"
+          }
+        }
+      },
+      "then": {
+        "properties": {
+          "payload": {
+            "type": "object",
+            "required": [
+              "user_id",
+              "role",
+              "created_by"
+            ],
+            "properties": {
+              "user_id": {
+                "type": "integer",
+                "minimum": 1
+              },
+              "role": {
+                "enum": [
+                  "SYSTEM",
+                  "ANALYST",
+                  "ADMIN",
+                  "SERVICE"
+                ]
+              },
+              "created_by": {
+                "type": "string",
+                "maxLength": 100
+              }
+            },
+            "additionalProperties": false
+          }
+        }
+      }
+    },
+    {
+      "if": {
+        "properties": {
+          "type": {
+            "const": "user.status_changed"
+          }
+        }
+      },
+      "then": {
+        "properties": {
+          "payload": {
+            "type": "object",
+            "required": [
+              "user_id",
+              "old_active",
+              "new_active",
+              "changed_by"
+            ],
+            "properties": {
+              "user_id": {
+                "type": "integer",
+                "minimum": 1
+              },
+              "old_active": {
+                "type": "boolean"
+              },
+              "new_active": {
+                "type": "boolean"
+              },
+              "changed_by": {
+                "type": "string",
+                "maxLength": 100
+              }
+            },
+            "additionalProperties": false
+          }
+        }
+      }
+    },
+    {
+      "if": {
+        "properties": {
+          "type": {
+            "const": "user.locked"
+          }
+        }
+      },
+      "then": {
+        "properties": {
+          "payload": {
+            "type": "object",
+            "required": [
+              "user_id",
+              "failed_attempts",
+              "locked_until"
+            ],
+            "properties": {
+              "user_id": {
+                "type": "integer",
+                "minimum": 1
+              },
+              "failed_attempts": {
+                "type": "integer",
+                "minimum": 1
+              },
+              "locked_until": {
+                "type": "string",
+                "format": "date-time"
+              }
+            },
+            "additionalProperties": false
+          }
+        }
+      }
+    },
+    {
+      "if": {
+        "properties": {
+          "type": {
+            "const": "customer.created"
+          }
+        }
+      },
+      "then": {
+        "properties": {
+          "payload": {
+            "type": "object",
+            "required": [
+              "customer_id",
+              "created_by"
+            ],
+            "properties": {
+              "customer_id": {
+                "type": "string",
+                "pattern": "^C-[0-9]{1,10}$"
+              },
+              "created_by": {
+                "type": "string",
+                "maxLength": 100
+              }
+            },
+            "additionalProperties": false
+          }
+        }
+      }
+    },
+    {
+      "if": {
+        "properties": {
+          "type": {
+            "const": "customer.updated"
+          }
+        }
+      },
+      "then": {
+        "properties": {
+          "payload": {
+            "type": "object",
+            "required": [
+              "customer_id",
+              "changed_fields",
+              "updated_by"
+            ],
+            "properties": {
+              "customer_id": {
+                "type": "string",
+                "pattern": "^C-[0-9]{1,10}$"
+              },
+              "changed_fields": {
+                "type": "array",
+                "minItems": 1,
+                "items": {
+                  "enum": [
+                    "full_name",
+                    "country",
+                    "segment",
+                    "status"
+                  ]
+                }
+              },
+              "updated_by": {
+                "type": "string",
+                "maxLength": 100
+              }
+            },
+            "additionalProperties": false
+          }
+        }
+      }
+    }
+  ]
+}

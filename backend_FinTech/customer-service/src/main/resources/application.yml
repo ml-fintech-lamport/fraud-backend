@@ -1,0 +1,73 @@
+server:
+  port: 8083
+  shutdown: graceful
+  error:
+    include-message: never
+    include-stacktrace: never
+    include-binding-errors: never
+    include-exception: false
+
+spring:
+  application:
+    name: customer-service
+  datasource:
+    url: ${DB_URL:jdbc:postgresql://localhost:5432/customer_db}
+    username: ${DB_USER}
+    password: ${DB_PASSWORD}
+    hikari:
+      maximum-pool-size: 5
+      minimum-idle: 5
+      connection-timeout: 2000
+  jpa:
+    open-in-view: false
+    hibernate:
+      ddl-auto: validate
+  flyway:
+    enabled: true
+  rabbitmq:
+    host: ${RABBITMQ_HOST:localhost}
+    port: ${RABBITMQ_PORT:5672}
+    username: ${RABBITMQ_USER:}
+    password: ${RABBITMQ_PASSWORD:}
+    virtual-host: ${RABBITMQ_VHOST:fraud}
+    dynamic: false
+    publisher-confirm-type: correlated
+    publisher-returns: true
+    listener:
+      simple:
+        prefetch: 1
+        missing-queues-fatal: false
+
+auth:
+  jwt:
+    public-key-path: ${JWT_PUBLIC_KEY_PATH:keys/public/k1.pem}
+    issuer: fraud-auth
+    audience: fraud-platform
+
+outbox:
+  relay:
+    enabled: ${IMPORTED_OUTBOX_ENABLED:false}
+    interval-ms: 1000
+
+management:
+  endpoint:
+    health:
+      probes:
+        enabled: true
+      group:
+        readiness:
+          include: readinessState,db
+  endpoints:
+    web:
+      exposure:
+        include: health,prometheus
+  health:
+    rabbit:
+      enabled: false
+
+customer:
+  profile:
+    consumer-enabled: ${CUSTOMER_PROFILE_CONSUMER_ENABLED:false}
+    queue: ${CUSTOMER_PROFILE_QUEUE:customer-profile.q}
+    medium-threshold: ${RISK_MEDIUM_THRESHOLD:3}
+    high-threshold: ${RISK_HIGH_THRESHOLD:10}

@@ -1,0 +1,84 @@
+openapi: 3.1.0
+info:
+  title: Antifraud shared HTTP types
+  version: 1.0.0
+paths: {}
+components:
+  schemas:
+    ErrorResponse:
+      type: object
+      required:
+      - timestamp
+      - status
+      - error
+      - message
+      - path
+      - traceId
+      - details
+      properties:
+        timestamp:
+          type: string
+          format: date-time
+        status:
+          type: integer
+        error:
+          type: string
+        message:
+          type: string
+        path:
+          type: string
+        traceId:
+          type: string
+        details:
+          type: array
+          items:
+            type: string
+    DecisionResponse:
+      type: object
+      required:
+      - transactionId
+      - decision
+      - fraudProbability
+      - uncertainty
+      - modelVersion
+      - reason
+      properties:
+        transactionId:
+          type: string
+          maxLength: 100
+          minLength: 1
+          pattern: ^\S+$
+        decision:
+          type: string
+          enum:
+          - APPROVE
+          - BLOCK
+          - REVIEW
+        fraudProbability:
+          anyOf:
+          - type: number
+            minimum: 0
+            maximum: 1
+          - type: 'null'
+        uncertainty:
+          anyOf:
+          - type: number
+            minimum: 0
+            maximum: 1
+          - type: 'null'
+        modelVersion:
+          anyOf:
+          - type: string
+          - type: 'null'
+        reason:
+          type: string
+          enum:
+          - LOW_RISK
+          - HIGH_PROBABILITY
+          - HIGH_UNCERTAINTY
+          - FALLBACK
+  securitySchemes:
+    BearerAuth:
+      type: http
+      scheme: bearer
+      bearerFormat: JWT
