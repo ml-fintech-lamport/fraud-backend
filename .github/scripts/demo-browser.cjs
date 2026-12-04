@@ -13,7 +13,8 @@ async function verifyDemo() {
     await page.getByLabel("Email address").fill("admin@bank.internal");
     await page.getByLabel("Password").fill(password.trim());
     await page.getByRole("button", { name: "Open workspace" }).click();
-    await page.getByRole("link", { name: "Simulator" }).click();
+    const navigation = page.getByRole("navigation", { name: "Main navigation" });
+    await navigation.getByRole("link", { name: "Simulator", exact: true }).click();
 
     const approveCase = page.locator(".known-list > div").filter({ hasText: "LOW_RISK" });
     const responsePromise = page.waitForResponse(response =>
@@ -28,7 +29,7 @@ async function verifyDemo() {
     assert.equal(result.decision, "APPROVE");
     assert.ok(result.transactionId);
     await approveCase.getByText(/Observed: HTTP 200.*APPROVE/).waitFor();
-    await page.getByRole("link", { name: "Transactions", exact: true }).click();
+    await navigation.getByRole("link", { name: "Transactions", exact: true }).click();
     await page.getByRole("link", { name: result.transactionId, exact: true }).click();
     await page.getByText("LOW_RISK", { exact: true }).first().waitFor();
     console.log("ADMIN signed in, submitted a synthetic payment and opened the persisted transaction", result.transactionId);
