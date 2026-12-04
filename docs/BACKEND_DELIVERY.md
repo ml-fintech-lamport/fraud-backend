@@ -10,7 +10,7 @@ Clone `ml-fintech-lamport/fraud-backend`. While the initial backend pull request
 python3 scripts/team_demo.py
 ```
 
-The command builds the backend applications, loads the released console image, starts the **antifraud-team-demo** project, creates three customers and initializes demo thresholds when no active rules exist. It uses its own database and broker volumes. The first build downloads dependencies. If startup is interrupted, rerun the command. Existing demo customers and rules are preserved. The console's React source and Dockerfile live in [fraud-frontend](https://github.com/ml-fintech-lamport/fraud-frontend).
+The command builds the backend applications, loads the released console image, starts the **antifraud-team-demo** project, creates three customers and initializes demo thresholds when no active rules exist. It uses its own database and broker volumes. The first build downloads dependencies. The demo allows up to ten minutes for API readiness on a small Docker VM. If startup is interrupted, rerun the command. Customer seeding checks the customer ID after a timeout before trying another creation. Existing demo customers and rules are preserved. The console's React source and Dockerfile live in [fraud-frontend](https://github.com/ml-fintech-lamport/fraud-frontend).
 
 | Open | Address | Credentials |
 | --- | --- | --- |

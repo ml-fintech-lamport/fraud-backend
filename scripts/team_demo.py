@@ -10,17 +10,20 @@ ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(ROOT))
 from simulator.client import PlatformClient
 from simulator.data import SimulationError
+from simulator.seed_customers import seed_customers
 from scripts.load_console_image import load_console
 
 PROJECT = 'antifraud-team-demo'
+STARTUP_TIMEOUT_SECONDS = 600
 COMMAND = ['docker', 'compose', '-p', PROJECT, '-f', 'compose.yaml', '-f', 'compose.console.yaml',
            '-f', 'compose.team-demo.yaml', '--profile', 'apps', '--profile', 'console']
 
 
 def seed(gateway, password):
-    client = PlatformClient(gateway, 'admin@bank.internal', password)
+    client = PlatformClient(gateway, 'admin@bank.internal', password, timeout=15)
+    deadline = time.monotonic() + STARTUP_TIMEOUT_SECONDS
+
     def wait_for(path):
-        deadline = time.monotonic() + 180
         while True:
             try:
                 status, data, _, _ = client.request('GET', path)
@@ -43,8 +46,7 @@ def seed(gateway, password):
         status, _, _, _ = client.request('PUT', '/api/v1/decision-rules', {'probabilityThreshold':0.8,'uncertaintyThreshold':0.25})
         if status != 200:
             raise SystemExit(f'Demo rule creation returned HTTP {status}.')
-    subprocess.run([sys.executable, 'simulator/seed_customers.py', '--gateway', gateway, '--count', '3'],
-                   cwd=ROOT, check=True, env={**os.environ,'SEED_USER':'admin@bank.internal','SEED_PASSWORD':password})
+    seed_customers(client, 3)
 
 
 def main():
@@ -58,7 +60,8 @@ def main():
         return
     load_console()
     subprocess.run(COMMAND + ['build'], cwd=ROOT, env=env, check=True)
-    subprocess.run(COMMAND + ['up','-d','--no-build','--wait','--wait-timeout','300'], cwd=ROOT, env=env, check=True)
+    subprocess.run(COMMAND + ['up','-d','--no-build','--wait','--wait-timeout',str(STARTUP_TIMEOUT_SECONDS)],
+                   cwd=ROOT, env=env, check=True)
     config = dict(line.split('=',1) for line in (ROOT/'.env').read_text().splitlines() if '=' in line and not line.startswith('#'))
     seed('http://127.0.0.1:18080', config['BOOTSTRAP_ADMIN_PASSWORD'])
     print('Demo console http://localhost:15173 | Gateway http://localhost:18080 | RabbitMQ http://localhost:15673')
