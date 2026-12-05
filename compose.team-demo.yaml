@@ -8,6 +8,9 @@ services:
     ports: !override []
     environment:
       REVIEW_CONSUMER_ENABLED: "true"
+      AUTH_HTTP_TIMEOUT: 10s
+      BACKEND_HTTP_TIMEOUT: 5s
+      RISK_HTTP_TIMEOUT: 8s
   customer-service:
     ports: !override []
     environment:
@@ -20,6 +23,8 @@ services:
   risk-management-service:
     ports: !override []
     environment:
+      ML_CONNECT_TIMEOUT: 2s
+      ML_REQUEST_TIMEOUT: 5s
       REVIEW_ALLOWED_COMMENTS: CUSTOMER_CONFIRMED,FRAUD_CONFIRMED
       OUTBOX_ENABLED: "true"
       OUTBOX_ROUTING_KEYS: transaction.evaluated,transaction.blocked,transaction.review,review.completed,rules.changed
@@ -31,6 +36,9 @@ services:
       NOTIFICATIONS_EMAIL_ENABLED: "false"
   api-gateway:
     ports: !override ["127.0.0.1:18080:8080", "127.0.0.1:19090:9090"]
+    environment:
+      # Keep the gateway response timeout below the console's 15s proxy read timeout.
+      SPRING_CLOUD_GATEWAY_SERVER_WEBFLUX_HTTPCLIENT_RESPONSETIMEOUT: 14s
   ml-service:
     ports: !override []
     environment:
