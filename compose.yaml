@@ -327,6 +327,8 @@ services:
     depends_on:
       api-gateway:
         condition: service_started
+        # Nginx resolves the gateway when it starts. Refresh it on a Compose gateway update.
+        restart: true
 
 volumes:
   postgres-data:
