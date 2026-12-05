@@ -1,0 +1,50 @@
+# Used by scripts/team_demo.py with the dedicated antifraud-team-demo project.
+services:
+  postgres:
+    ports: !override []
+  rabbitmq:
+    ports: !override ["127.0.0.1:15673:15672"]
+  transaction-service:
+    ports: !override []
+    environment:
+      REVIEW_CONSUMER_ENABLED: "true"
+  customer-service:
+    ports: !override []
+    environment:
+      CUSTOMER_PROFILE_CONSUMER_ENABLED: "true"
+      IMPORTED_OUTBOX_ENABLED: "true"
+  auth-service:
+    ports: !override []
+    environment:
+      IMPORTED_OUTBOX_ENABLED: "true"
+  risk-management-service:
+    ports: !override []
+    environment:
+      REVIEW_ALLOWED_COMMENTS: CUSTOMER_CONFIRMED,FRAUD_CONFIRMED
+      OUTBOX_ENABLED: "true"
+      OUTBOX_ROUTING_KEYS: transaction.evaluated,transaction.blocked,transaction.review,review.completed,rules.changed
+  audit-service:
+    ports: !override []
+  notification-service:
+    ports: !override []
+    environment:
+      NOTIFICATIONS_EMAIL_ENABLED: "false"
+  api-gateway:
+    ports: !override ["127.0.0.1:18080:8080", "127.0.0.1:19090:9090"]
+  ml-service:
+    ports: !override []
+    environment:
+      MODEL_ADAPTER: team_demo_predictor:load
+    healthcheck:
+      test: ["CMD", "python", "-c", "import urllib.request; urllib.request.urlopen('http://localhost:8000/ready', timeout=2)"]
+    volumes:
+      - ./scripts/fixtures/team_demo_predictor.py:/app/team_demo_predictor.py:ro
+  simulator-control:
+    environment:
+      SIM_HTTP_TIMEOUT: "15"
+    volumes:
+      - ./scripts/fixtures/team-demo:/data:ro
+  frontend:
+    ports: !override ["127.0.0.1:15173:8088"]
+    volumes:
+      - ./scripts/fixtures/team-demo/console-config.json:/usr/share/nginx/html/config.json:ro

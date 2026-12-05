@@ -1,0 +1,27 @@
+name: Team demo
+on:
+  pull_request:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  demo:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 40
+    env:
+      COMPOSE_PARALLEL_LIMIT: '2'
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+      - name: Launch the backend and released console
+        run: python3 scripts/team_demo.py
+      - name: Sign in and submit a synthetic payment in Chrome
+        env:
+          NODE_PATH: ${{ runner.temp }}/browser-tools/node_modules
+        run: |
+          npm install --prefix "$RUNNER_TEMP/browser-tools" --no-save --ignore-scripts --no-audit --no-fund playwright@1.56.0
+          CHROME_BIN="$(command -v google-chrome)" node .github/scripts/demo-browser.cjs
+      - name: Show container status on failure
+        if: failure()
+        run: docker ps -a --filter label=com.docker.compose.project=antifraud-team-demo --format '{{.Names}} {{.Status}}'

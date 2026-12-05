@@ -1,0 +1,68 @@
+spring:
+  application:
+    name: transaction-service
+  datasource:
+    url: ${DB_URL:jdbc:postgresql://localhost:5432/transaction_db}
+    username: ${DB_USER}
+    password: ${DB_PASSWORD}
+    hikari:
+      maximum-pool-size: 5
+      minimum-idle: 5
+      connection-timeout: 2000
+  jpa:
+    open-in-view: false
+    hibernate:
+      ddl-auto: validate
+    properties:
+      hibernate.jdbc.time_zone: UTC
+  flyway:
+    enabled: true
+server:
+  port: 8081
+  shutdown: graceful
+  error:
+    include-stacktrace: never
+    include-message: never
+management:
+  endpoints:
+    web:
+      exposure:
+        include: health,prometheus
+  endpoint:
+    health:
+      show-details: never
+      probes:
+        enabled: true
+      group:
+        readiness:
+          include: readinessState,db
+        liveness:
+          include: livenessState
+
+auth:
+  jwt:
+    public-keys-dir: ${JWT_PUBLIC_KEYS_DIR:}
+    issuer: ${JWT_ISSUER:fraud-auth}
+    audience: ${JWT_AUDIENCE:fraud-platform}
+transaction:
+  auth-token-url: ${AUTH_TOKEN_URL:http://localhost:8084/internal/auth/service-token}
+  customer-url: ${CUSTOMER_URL:http://localhost:8083/api/v1/customers}
+  risk-url: ${RISK_ASSESS_URL:http://localhost:8082/internal/risk/assess}
+  client-id: ${SERVICE_CLIENT_ID:transaction-service@service.internal}
+  client-secret: ${SERVICE_CLIENT_SECRET:}
+  auth-timeout: ${AUTH_HTTP_TIMEOUT:3s}
+  http-timeout: ${BACKEND_HTTP_TIMEOUT:1s}
+  risk-timeout: ${RISK_HTTP_TIMEOUT:3s}
+  evaluation-lease: ${EVALUATION_LEASE:30s}
+  max-page-size: ${TRANSACTION_MAX_PAGE_SIZE:100}
+  review:
+    enabled: ${REVIEW_CONSUMER_ENABLED:false}
+    queue: ${REVIEW_QUEUE:transaction-review.q}
+    retry-initial: ${REVIEW_RETRY_INITIAL:1s}
+    retry-max: ${REVIEW_RETRY_MAX:30s}
+    rabbit:
+      host: ${RABBITMQ_HOST:localhost}
+      port: ${RABBITMQ_PORT:5672}
+      username: ${RABBITMQ_USER:}
+      password: ${RABBITMQ_PASSWORD:}
+      virtual-host: ${RABBITMQ_VHOST:fraud}
