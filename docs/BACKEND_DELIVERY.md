@@ -1,10 +1,12 @@
 # Backend team handoff
 
-Updated 4 December 2026. Person A delivers transaction processing, risk and review, ML inference and the reusable outbox relay. Person B delivers the gateway, identity, customer profiles, audit and notifications. All five B services participate in the local integration.
+Updated 8 December 2026. Person A maintains transaction processing, risk and review, ML inference, simulator control and the reusable outbox relay. Person B maintains the gateway, identity, customer profiles, audit and notifications. All five B services participate in the local integration.
+
+DevOps builds both Python images from the root of `fraud-backend` using [the ML Dockerfile](../services/ml-service/Dockerfile) and [the simulator-control Dockerfile](../services/simulator-control/Dockerfile). The ML team supplies the versioned artifacts and reference predictions. Mount the selected artifacts read-only at `MODEL_PATH` (default `/models`), configure `MODEL_ADAPTER=module:factory`, and include that Python module and its dependencies in the ML image. The factory loads the selected version at process startup. Roll out a new pod to load a new version. Until the adapter loads, `/health` returns 200 and `/ready` returns 503. DevOps resolves the version from MLflow before startup.
 
 ## Run the team demo
 
-Clone `ml-fintech-lamport/fraud-backend`. While the initial backend pull request is open, check out `delivery/backend-v1`. Use Linux, macOS or WSL2 with Docker integration. From the directory containing `compose.yaml`, run the following with Docker Compose v2.24.4 or newer, Python 3 and OpenSSL installed.
+Clone the `main` branch of `ml-fintech-lamport/fraud-backend`. Use Linux, macOS or WSL2 with Docker integration. From the directory containing `compose.yaml`, run the following with Docker Compose v2.24.4 or newer, Python 3 and OpenSSL installed.
 
 ```bash
 python3 scripts/team_demo.py
@@ -35,7 +37,11 @@ Stop the demo with `python3 scripts/team_demo.py stop`. Named volumes retain you
 | DevOps / CI | [Compose stack](../compose.yaml), [internal interfaces](../contracts/http/internal.v1.yaml), [broker topology](../infra/rabbitmq/review-definitions.json), [isolated verification](../scripts/verify_http_integration.py) | Build/publish the images, deploy the migration job and application pods, configure Secrets, NetworkPolicies and workload sizing. Gateway quotas are per replica. |
 | Monitoring | Java `/actuator/prometheus`, ML and control `/metrics`, internal Alertmanager webhook. [Event schema](../contracts/events/events.v1.json) and [ten examples](../contracts/events/examples.v1.jsonl) | Supply Prometheus scrape configuration, rules, receivers and Grafana dashboards. |
 
-Public Java requests and responses use camelCase. Errors contain `timestamp`, `status`, `error`, `message`, `path`, `traceId` and a string array `details`. The ML and broker interfaces use snake_case. Transaction evaluation requires a SYSTEM access token and the `Idempotency-Key` header. Implemented reasons are `LOW_RISK`, `HIGH_PROBABILITY`, `HIGH_UNCERTAINTY` and `FALLBACK`. The supported roles are SYSTEM, ANALYST, ADMIN and SERVICE. CUSTOMER login and a suspended-customer decision require a separate product decision.
+### V1 deployment contract
+
+- Public Java and simulator-control API errors use `application/json` and [ErrorResponse](../contracts/http/common.v1.yaml). It requires `timestamp`, `status`, `error`, `message`, `path`, `traceId` and a string array `details`. The internal ML API has its [own contract](../contracts/http/ml-service.openapi.json).
+- Admission checks that the customer exists. An existing suspended customer follows ordinary risk evaluation. A confirmed missing customer returns HTTP 422 with `CUSTOMER_NOT_FOUND`. For deployment smoke tests, use the versioned cases `approve`, `block` and `review`. The public decision reasons are `LOW_RISK`, `HIGH_PROBABILITY`, `HIGH_UNCERTAINTY` and `FALLBACK`. A status-based reason such as `CUSTOMER_UNVERIFIED` would require a new business rule and a versioned contract change.
+- The V1 roles are `SYSTEM`, `ANALYST`, `ADMIN` and `SERVICE`. Seed demo users and configure route permissions for these roles only. A customer is a business record. Transaction evaluation requires a SYSTEM access token and the `Idempotency-Key` header.
 
 The demo rows are hand-written and are suitable for plumbing and load-script development. They cannot measure fraud-model accuracy or production latency. The simulator sends numerical features and keeps the label for evaluation. The demonstration thresholds are 0.80 for fraud probability and 0.25 for uncertainty. A missing model with active rules produces `REVIEW/FALLBACK`.
 
@@ -65,7 +71,9 @@ On an existing installation, keep its broker hostname and credentials. Check old
 | ml-service | 8000 | `/health`, `/ready`, `/metrics`, `/predict` |
 | frontend | 8088 | Nginx serves the console and proxies same-origin API requests |
 
-Java probes are `/actuator/health/liveness` and `/actuator/health/readiness`. PostgreSQL listens on 5432 and RabbitMQ AMQP on 5672. Six application roles isolate the six databases. The generated `backup_reader` and `BACKUP_DB_PASSWORD` support `pg_dump` for each database. Keep the audit-owner password only in the migration job. The frontend uses same-origin requests. An external development frontend can use the exact origins configured via `GATEWAY_ALLOWED_ORIGINS`.
+Scrape each Java pod at `/actuator/prometheus` and use `/actuator/health/liveness` and `/actuator/health/readiness` for its Kubernetes probes. The gateway serves all three on its management port 9090. The six other Java services serve them on their application ports 8081–8086. Scrape the two Python services at `/metrics` on the ports in the table. Simulator control has one `/health` probe. The frontend serves HTTP on 8088 and has no native Prometheus endpoint.
+
+PostgreSQL listens on 5432 and RabbitMQ AMQP on 5672. Six application roles isolate the six databases. The generated `backup_reader` and `BACKUP_DB_PASSWORD` support `pg_dump` for each database. Keep the audit-owner password only in the migration job. The frontend uses same-origin requests. An external development frontend can use the exact origins configured via `GATEWAY_ALLOWED_ORIGINS`.
 
 ## Broker, notifications and metrics
 
