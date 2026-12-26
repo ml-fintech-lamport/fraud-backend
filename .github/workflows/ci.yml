@@ -1,0 +1,89 @@
+name: CI
+on:
+  pull_request:
+  push:
+    branches: [main]
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ci-${{ github.ref }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+
+jobs:
+  java:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 30
+    # Throwaway servers for the opt-in tests (TEST_*); Testcontainers starts its own for the others.
+    services:
+      postgres:
+        image: postgres:17-alpine
+        env:
+          POSTGRES_USER: ci
+          POSTGRES_PASSWORD: ci-only-not-a-secret
+        ports: ['5432:5432']
+        options: >-
+          --health-cmd "pg_isready -h 127.0.0.1 -U ci" --health-interval 5s --health-timeout 5s --health-retries 20
+      rabbitmq:
+        image: rabbitmq:4-alpine
+        env:
+          RABBITMQ_DEFAULT_USER: ci
+          RABBITMQ_DEFAULT_PASS: ci-only-not-a-secret
+        ports: ['5672:5672']
+        options: >-
+          --health-cmd "rabbitmq-diagnostics -q check_port_connectivity" --health-interval 5s --health-timeout 10s --health-retries 30
+    env:
+      TEST_RISK_DB_URL: jdbc:postgresql://127.0.0.1:5432/ci
+      TEST_RISK_DB_USER: ci
+      TEST_RISK_DB_PASSWORD: ci-only-not-a-secret
+      TEST_TRANSACTION_DB_URL: jdbc:postgresql://127.0.0.1:5432/ci
+      TEST_TRANSACTION_DB_USER: ci
+      TEST_TRANSACTION_DB_PASSWORD: ci-only-not-a-secret
+      TEST_RABBIT_HOST: 127.0.0.1
+      TEST_RABBIT_PORT: '5672'
+      TEST_RABBIT_USER: ci
+      TEST_RABBIT_PASSWORD: ci-only-not-a-secret
+      TEST_RABBIT_VHOST: /
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-java@cf277c60eb25467037889841efdb72551f06f6c3 # v4
+        with:
+          distribution: temurin
+          java-version: '21'
+          cache: maven
+      - name: Build and test
+        run: ./mvnw -B -ntp verify
+      - name: Coverage thresholds
+        run: python3 .github/scripts/coverage_gate.py
+      - name: Keep the JaCoCo reports (input of the SonarCloud step)
+        if: always()
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
+        with:
+          name: jacoco-reports
+          path: '**/target/site/jacoco/jacoco.xml'
+          if-no-files-found: warn
+
+  python:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    strategy:
+      fail-fast: false
+      matrix:
+        service: [ml-service, simulator-control]
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-python@a26af69be951a213d495a4c3e4e4022e16d87065 # v5
+        with:
+          python-version: '3.12'
+      - name: Install
+        run: pip install -r services/${{ matrix.service }}/requirements-dev.txt pytest==9.2.0 pytest-cov==7.1.0
+      - name: Test, with the 75 % line floor
+        working-directory: services/${{ matrix.service }}
+        env:
+          PYTHONPATH: ${{ github.workspace }}
+        run: python -m pytest -q --cov=app --cov-report=term --cov-report=xml --cov-fail-under=75
