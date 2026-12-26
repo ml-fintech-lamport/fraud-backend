@@ -45,4 +45,4 @@ jobs:
         run: '"$RUNNER_TEMP/bin/trivy" rootfs --timeout 30m --scanners vuln --severity CRITICAL --exit-code 1 "$RUNNER_TEMP/jars"'
       - name: Critical vulnerabilities in the Python requirements
         if: ${{ !cancelled() }}
-        run: '"$RUNNER_TEMP/bin/trivy" fs --scanners vuln --severity CRITICAL --exit-code 1 services'
+        run: '"$RUNNER_TEMP/bin/trivy" fs --scanners vuln --severity CRITICAL --exit-code 1 --skip-files "**/pom.xml" services'

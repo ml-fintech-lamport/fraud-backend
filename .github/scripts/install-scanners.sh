@@ -2,7 +2,7 @@
 # Usage: .github/scripts/install-scanners.sh <target-directory>
 # Downloads the pinned CI tools (linux x86_64) and checks each archive against its sha256.
 set -euo pipefail
-dest="${1:?usage: tools/ci-install-tools.sh <target-directory>}"
+dest="${1:?usage: .github/scripts/install-scanners.sh <target-directory>}"
 mkdir -p "$dest"
 dest="$(cd "$dest" && pwd)"
 tmp="$(mktemp -d)"
