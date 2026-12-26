@@ -1,0 +1,6 @@
+# simulator/ is measured because the service imports it; its command line tools are left out.
+[run]
+omit =
+    */simulator/simulator.py
+    */simulator/prepare_sample.py
+    */simulator/seed_customers.py

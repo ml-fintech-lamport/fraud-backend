@@ -67,12 +67,16 @@ jobs:
           if-no-files-found: warn
 
   python:
+    name: python (${{ matrix.service }})
     runs-on: ubuntu-24.04
     timeout-minutes: 15
     strategy:
       fail-fast: false
       matrix:
         service: [ml-service, simulator-control]
+        include:
+          - service: simulator-control
+            extra_cov: --cov=simulator
     steps:
       - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
         with:
@@ -86,4 +90,8 @@ jobs:
         working-directory: services/${{ matrix.service }}
         env:
           PYTHONPATH: ${{ github.workspace }}
-        run: python -m pytest -q --cov=app --cov-report=term --cov-report=xml --cov-fail-under=75
+        run: python -m pytest -q --cov=app ${{ matrix.extra_cov }} --cov-report=term --cov-report=xml --cov-fail-under=75
+      - name: The same floor for the shared simulator/ library on its own
+        if: matrix.service == 'simulator-control'
+        working-directory: services/simulator-control
+        run: python -m coverage report --include="$GITHUB_WORKSPACE/simulator/*" --fail-under=75
