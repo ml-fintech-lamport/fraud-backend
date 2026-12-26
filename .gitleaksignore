@@ -1,0 +1,2 @@
+# Constant of a test (local webhook token used by a Testcontainers test), not a secret.
+6bfe4399bbaaa7e19a6059a7ab5df3ce264565cc:backend_FinTech/notification-service/src/test/java/ma/antifraud/notification/NotificationIntegrationTest.java:generic-api-key:74
