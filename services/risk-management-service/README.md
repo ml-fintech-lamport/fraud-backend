@@ -2,7 +2,7 @@
 
 Current integration: [HTTP APIs, JWT, startup and failure behavior](../../docs/FINTECH_INTEGRATION.md). The application-layer notes below predate this integration; business endpoints are now authenticated and wired. Shared event publication and review finalization remain pending.
 
-Java 21, Spring Boot 4.1.2, port 8082, PostgreSQL database `risk_db`. Build from the repository root using `./mvnw -pl services/risk-management-service -am package`.
+Java 21, Spring Boot 4.1.3, port 8082, PostgreSQL database `risk_db`. Build from the repository root using `./mvnw -pl services/risk-management-service -am package`.
 
 The application layer assesses risk through `RiskAssessmentService.assess`: it calls ML through a bounded HTTP client and circuit breaker, applies database rules, and saves the decision, optional review case and outbox events atomically. ReviewCaseService and DecisionRulesService also implement role-protected review handling and versioned rule administration; see [their behavior and provisional contracts](../../docs/REVIEW_RULES_SLICE.md). Business HTTP endpoints and JWT integration are pending; non-management routes remain denied.
 

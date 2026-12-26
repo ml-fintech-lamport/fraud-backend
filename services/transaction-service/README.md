@@ -1,6 +1,6 @@
 # transaction-service — Person A
 
-Java 21, Spring Boot 4.1.2, port 8081, PostgreSQL database `transaction_db`. Build from the repository root using `./mvnw -pl services/transaction-service -am package`.
+Java 21, Spring Boot 4.1.3, port 8081, PostgreSQL database `transaction_db`. Build from the repository root using `./mvnw -pl services/transaction-service -am package`.
 
 Authenticated evaluation/read APIs, real customer/risk HTTP clients, idempotency and review finalization are implemented. See the [HTTP integration contract](../../docs/FINTECH_INTEGRATION.md), [evaluation internals](../../docs/TRANSACTION_EVALUATION_SLICE.md) and [review-completion slice](../../docs/REVIEW_COMPLETION_SLICE.md).
 
