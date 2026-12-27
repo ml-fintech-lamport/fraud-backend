@@ -32,7 +32,7 @@ public class AlertWebhook {
             String name = alert.path("labels").path("alertname").asString("System alert");
             String summary = alert.path("annotations").path("summary").asString(name);
             String message = summary.replaceAll("\\p{Cntrl}", " ").strip()
-                .replaceAll("(?i)[^\\s@]+@[^\\s@]+", "[redacted]");
+                .replaceAll("(?<![^\\s@])[^\\s@]++@[^\\s@]++", "[redacted]");
             if (message.isBlank()) message = "System alert";
             int length = message.codePointCount(0, message.length());
             if (length > 500) message = message.substring(0, message.offsetByCodePoints(0, 500));

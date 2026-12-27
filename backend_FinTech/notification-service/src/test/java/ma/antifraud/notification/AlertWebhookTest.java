@@ -87,6 +87,14 @@ class AlertWebhookTest {
     }
 
     @Test
+    void aVeryLongSummaryIsProcessedQuickly() {
+        String summary = "a".repeat(100_000);
+        assertTimeoutPreemptively(java.time.Duration.ofSeconds(5), () ->
+            send(alert("firing", "f9", "2026-12-01T10:00:00Z", "{\"summary\":\"" + summary + "\"}")));
+        assertEquals(500, delivered().message().length());
+    }
+
+    @Test
     void resolvedAlertsAreIgnored() {
         send(alert("resolved", "f4", "2026-12-01T10:00:00Z", "{\"summary\":\"back to normal\"}"));
         verify(service, never()).deliver(any());
