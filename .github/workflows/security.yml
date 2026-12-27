@@ -1,0 +1,48 @@
+# Secret search over the whole history and dependency scan. Uses no repository secret.
+# Accepted findings are justified in .trivyignore (one CVE per line, with the reason) or .gitleaksignore.
+name: Security
+on:
+  pull_request:
+  push:
+    branches: [main]
+
+permissions:
+  contents: read
+
+jobs:
+  secrets:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+      - run: |
+          .github/scripts/install-scanners.sh "$RUNNER_TEMP/bin"
+          "$RUNNER_TEMP/bin/gitleaks" git --no-banner --redact=100 --verbose .
+
+  dependencies:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 45
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+        with:
+          persist-credentials: false
+      - name: Install the pinned scanner
+        run: .github/scripts/install-scanners.sh "$RUNNER_TEMP/bin"
+      - uses: actions/setup-java@cf277c60eb25467037889841efdb72551f06f6c3 # v4
+        with:
+          distribution: temurin
+          java-version: '21'
+          cache: maven
+      - name: Package the services (their jars hold every runtime dependency)
+        run: |
+          ./mvnw -B -ntp package -DskipTests
+          mkdir "$RUNNER_TEMP/jars"
+          cp */*/target/*-SNAPSHOT.jar "$RUNNER_TEMP/jars/"
+      - name: Critical vulnerabilities in the Java jars
+        run: '"$RUNNER_TEMP/bin/trivy" rootfs --timeout 30m --scanners vuln --severity CRITICAL --exit-code 1 "$RUNNER_TEMP/jars"'
+      - name: Critical vulnerabilities in the Python requirements
+        if: ${{ !cancelled() }}
+        run: '"$RUNNER_TEMP/bin/trivy" fs --scanners vuln --severity CRITICAL --exit-code 1 --skip-files "**/pom.xml" services'
