@@ -9,18 +9,21 @@ A module without a report, or no core line at all, is a failure rather than a si
 import re
 import sys
 import xml.etree.ElementTree as ET
-from pathlib import Path
+from pathlib import Path, PurePosixPath
 
 CORE_MINIMUM = 80.0
 GLOBAL_MINIMUM = 75.0
+REPORT = "target/site/jacoco/jacoco.xml"
 
 
 def main():
     modules = re.findall(r"<module>(.+?)</module>", Path("pom.xml").read_text(encoding="utf-8"))
+    # Report paths come from the file system; pom.xml only selects among them by name.
+    reports = {path.parents[3].as_posix(): path for path in Path().glob("**/" + REPORT)}
     core, total, problems = [0, 0], [0, 0], []
     for module in modules:
-        report = Path(module, "target/site/jacoco/jacoco.xml")
-        if not report.is_file():
+        report = reports.get(PurePosixPath(module).as_posix())
+        if report is None or not report.is_file():
             problems.append("no coverage report for " + module)
             continue
         counted = [0, 0]
