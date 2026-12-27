@@ -1,0 +1,46 @@
+# ZAP API scan in safe mode (passive) against a throwaway compose stack, never the demonstration cluster.
+# Unauthenticated: the per-role authenticated scans of the design are run manually (section 16).
+name: ZAP
+on:
+  workflow_dispatch:
+  push:
+    branches: [main]
+  pull_request:
+    paths: ['.github/workflows/zap.yml'] # a change of the scan is tried on its own pull request
+
+permissions:
+  contents: read
+
+jobs:
+  baseline:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 40
+    env:
+      COMPOSE_PARALLEL_LIMIT: '2'
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+        with:
+          persist-credentials: false
+      - name: Start the demonstration stack (generated local credentials)
+        run: python3 scripts/team_demo.py
+      - name: Scan the gateway from its OpenAPI description
+        run: |
+          mkdir zap && cp contracts/http/*.yaml zap/ && chmod 777 zap
+          docker run --rm --network host -v "$PWD/zap:/zap/wrk:rw" \
+            ghcr.io/zaproxy/zaproxy@sha256:d0fa70b1d435b883ed66ab97f8b50a5406dc75e9fbaeef80a8884293c8f9437c \
+            zap-api-scan.py -S -I -f openapi -t /zap/wrk/backend.v1.yaml -O http://localhost:18080 \
+            -J report.json -r report.html
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
+        if: always()
+        with:
+          name: zap-report
+          path: zap/report.*
+      - name: Fail on any high risk alert
+        run: |
+          python3 - <<'PY'
+          import json, sys
+          report = json.load(open("zap/report.json"))
+          high = [a["alert"] for s in report.get("site", []) for a in s.get("alerts", []) if a.get("riskcode") == "3"]
+          print("high risk alerts:", high)
+          sys.exit(1 if high else 0)
+          PY
