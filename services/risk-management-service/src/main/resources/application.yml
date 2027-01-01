@@ -1,6 +1,9 @@
 spring:
   application:
     name: risk-management-service
+  mvc:
+    servlet:
+      load-on-startup: 1
   datasource:
     url: ${DB_URL:jdbc:postgresql://localhost:5432/risk_db}
     username: ${DB_USER}

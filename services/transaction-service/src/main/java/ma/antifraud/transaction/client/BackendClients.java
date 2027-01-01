@@ -9,6 +9,7 @@ import java.nio.charset.StandardCharsets;
 import java.time.Duration;
 import java.time.Instant;
 import java.util.Map;
+import java.util.UUID;
 import java.util.concurrent.TimeUnit;
 import java.util.concurrent.locks.ReentrantLock;
 import ma.antifraud.transaction.evaluation.*;
@@ -58,6 +59,16 @@ public class BackendClients implements CustomerLookup, RiskAssessor {
         this.json = json; this.tokenUrl = tokenUrl; this.customerUrl = customerUrl.replaceAll("/+$", "");
         this.riskUrl = riskUrl; this.clientId = clientId; this.clientSecret = clientSecret;
         this.timeout = timeout; this.riskTimeout = riskTimeout; this.authTimeout = authTimeout;
+    }
+
+    void warmRiskConnection() {
+        var budget = Duration.ofSeconds(1);
+        var probe = request(riskUrl.resolve("/actuator/health/readiness"), UUID.randomUUID().toString(), budget);
+        try {
+            send(probe.GET().build(), budget);
+        } catch (IllegalStateException ex) {
+            LOG.debug("Risk connection warm-up deferred until first use");
+        }
     }
 
     @Override

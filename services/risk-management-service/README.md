@@ -26,6 +26,8 @@ Readiness at `/actuator/health/readiness` includes the database. Liveness at `/a
 
 ## Assessment behavior
 
+Before advertising readiness, risk initializes Spring MVC and the assessment JSON and validation metadata. Its inference HTTP client attempts one `GET /health` with a one-second budget. This warms the connection without submitting a prediction or creating a decision. ML availability remains independent of risk readiness.
+
 - Existing `transactionId`: return the stored result before reading rules or calling ML. Transaction-service will enforce matching request content; this internal service treats the transaction ID as the decision identity. C09 still needs agreement before the HTTP API is exposed.
 - New assessment: require one active database rule version, then call ML outside the database transaction. Missing rules fail without creating a decision. The two applied thresholds are snapshotted in migration V2; V1 is unchanged.
 - Unavailable ML (transport I/O failure, timeout or HTTP 5xx), or a circuit-rejected call: persist REVIEW/FALLBACK with null scores, model version and inference time. HTTP 4xx, redirects, invalid JSON, mismatched transaction IDs, missing fields and invalid values raise `MlContractException` and persist nothing. These errors do not count as circuit availability failures or successes. This C11 policy is provisional.

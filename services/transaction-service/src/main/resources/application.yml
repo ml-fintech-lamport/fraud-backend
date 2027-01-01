@@ -1,6 +1,9 @@
 spring:
   application:
     name: transaction-service
+  mvc:
+    servlet:
+      load-on-startup: 1
   datasource:
     url: ${DB_URL:jdbc:postgresql://localhost:5432/transaction_db}
     username: ${DB_USER}
@@ -54,6 +57,10 @@ transaction:
   http-timeout: ${BACKEND_HTTP_TIMEOUT:1s}
   risk-timeout: ${RISK_HTTP_TIMEOUT:3s}
   evaluation-lease: ${EVALUATION_LEASE:30s}
+  recovery:
+    enabled: ${TRANSACTION_RECOVERY_ENABLED:true}
+    poll-interval: ${TRANSACTION_RECOVERY_POLL_INTERVAL:2s}
+    retry-delay: ${TRANSACTION_RECOVERY_RETRY_DELAY:30s}
   max-page-size: ${TRANSACTION_MAX_PAGE_SIZE:100}
   review:
     enabled: ${REVIEW_CONSUMER_ENABLED:false}
