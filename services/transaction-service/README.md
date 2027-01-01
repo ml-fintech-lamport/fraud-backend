@@ -10,6 +10,9 @@ Authenticated evaluation/read APIs, real customer/risk HTTP clients, idempotency
 | `DB_USER` / `DB_PASSWORD` | Required; use ignored `.env`/secret configuration |
 | `JWT_PUBLIC_KEYS_DIR` | Trusted public-key directory; Compose mounts the local public keys |
 | `SERVICE_CLIENT_SECRET` | Transaction SERVICE identity credential for downstream calls |
+| `TRANSACTION_RECOVERY_ENABLED` | Defaults to `true`. Each replica can recover unfinished evaluations. |
+| `TRANSACTION_RECOVERY_POLL_INTERVAL` | Defaults to `2s`. Each poll takes at most one receipt per replica. |
+| `TRANSACTION_RECOVERY_RETRY_DELAY` | Defaults to `30s` from the last claim. An active lease must also expire or be released. |
 | `REVIEW_CONSUMER_ENABLED` | Defaults to `false`; enable after provisioning the durable review queue/DLQ |
 | `RABBITMQ_HOST`, `RABBITMQ_PORT`, `RABBITMQ_VHOST` | Defaults: localhost, 5672, fraud; Compose supplies its broker host |
 | `RABBITMQ_USER` / `RABBITMQ_PASSWORD` | Required when the review consumer is enabled |
@@ -18,8 +21,11 @@ Readiness includes the database, not RabbitMQ. Liveness excludes dependencies. A
 
 ## Evaluation and review recovery
 
+Before advertising readiness, transaction initializes Spring MVC and the evaluation JSON and validation metadata. Its risk client makes one read-only request to `/actuator/health/readiness` with a one-second budget. A failed warm-up leaves the existing readiness policy in effect.
+
 - A completed matching key replays the original risk response without downstream calls. Canonical hashing normalizes amount formatting and feature order. Changed content or reuse of the transaction ID with another key conflicts.
 - New admission requires a confirmed customer. The receipt, key and expiring claim commit before risk is called. Token fencing prevents a stale worker from overwriting a newer completion. Failure leaves a resumable `RECEIVED` receipt.
+- After a lost risk response, a worker takes the oldest eligible receipt with `FOR UPDATE SKIP LOCKED`, then asks risk for the same transaction ID outside the database transaction. Risk returns its stored decision if one exists. This also covers receipts created before migration V4. A client can still replay the original key and body, or receive `409 IN_PROGRESS` while another worker holds the lease.
 - Valid results save `EVALUATED` or `PENDING_REVIEW` together with the replay response. Risk owns decision logic and persisted-decision deduplication.
 - Review events atomically persist outcome metadata and a processed marker, then move `PENDING_REVIEW` to `FINALIZED`. If an event arrives while `RECEIVED`, the durable outcome is applied when evaluation completes. Transaction reads expose `review` separately from the original `assessment`; replay never overwrites a later review status.
 - V2 adds evaluation claims; V3 adds durable review metadata/fingerprints. Previous migrations remain unchanged. No marker/early-event cleanup is enabled before retention agreement.

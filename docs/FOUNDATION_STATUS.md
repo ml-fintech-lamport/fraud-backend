@@ -1,4 +1,8 @@
-# Foundation status — updated 2026-11-07
+# Foundation status — updated 2027-01-01
+
+**Local HTTP recovery check, 1 January 2027.** The packaged risk and transaction services ran against PostgreSQL 17 with fixture responses for auth, customer and ML. Each startup issued one read-only downstream health request. Delaying inference until after the client received `503 RISK_UNAVAILABLE` left a `RECEIVED` receipt. The scheduled worker moved it to `PENDING_REVIEW` before any client replay. There was one inference, one risk decision, one review case and one `transaction.evaluated` outbox event. A later replay returned the original decision. The effect of warm-up on first-request latency still needs a k3d measurement.
+
+**Relay on k3d, 27 December 2026.** DevOps' `outbox-ha-20261227T144827Z-events.csv` records 60 distinct evaluation events from a normal risk pod-deletion test. Each had a publication timestamp and one matching audit row. Two events straddled the retrospectively selected second. Zero were pending throughout the entire deletion command. The trace verifies delivery to audit for this sample. Publisher identity, duplicate sends to RabbitMQ and forced-crash recovery remain unmeasured by this trace.
 
 **Docker verification, 4 December 2026.** A clean GitHub runner started the Compose demo with console `v0.1.0`. An administrator submitted a synthetic payment in Chrome and opened the persisted transaction. [Passing browser check](https://github.com/ml-fintech-lamport/fraud-backend/actions/runs/47365382487)
 

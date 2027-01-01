@@ -57,7 +57,8 @@ class TransactionPersistenceTest {
             .run("--server.port=0", "--server.address=127.0.0.1", "--spring.flyway.schemas=" + schema,
                 "--spring.flyway.default-schema=" + schema, "--spring.datasource.username=test",
                 "--spring.datasource.password=unused", "--spring.security.user.password=test-only-unused",
-                "--transaction.review.enabled=false", "--logging.level.root=WARN", "--spring.main.banner-mode=off");
+                "--transaction.review.enabled=false", "--transaction.recovery.enabled=false",
+                "--logging.level.root=WARN", "--spring.main.banner-mode=off");
         store = context.getBean(TransactionStore.class);
     }
 
@@ -356,6 +357,55 @@ class TransactionPersistenceTest {
             admin.deleteExchange(name); admin.deleteExchange(name + ".dlx");
             connection.destroy();
         }
+    }
+
+    @Test
+    void backgroundRecoveryUsesTheOriginalReceiptAndFencesCompetingWorkers() throws Exception {
+        var original = new EvaluationRequest("T-recovery", "C-1", new BigDecimal("42"), "MAD",
+            Instant.parse("2026-12-27T14:48:42.123456789Z"), Map.of("V1", -1.25, "Amount", 42.0));
+        var decision = new DecisionResponse(original.transactionId(), REVIEW, null, null, null, FALLBACK);
+        var unavailable = service((id, trace) -> CustomerLookup.Result.FOUND, (input, trace) -> {
+            throw new EvaluationException(RISK_UNAVAILABLE);
+        });
+        String key = "original-idempotency-key";
+        assertCode(RISK_UNAVAILABLE, () -> unavailable.evaluate(key, original, "client"));
+
+        var calls = new AtomicInteger();
+        var entered = new CountDownLatch(1);
+        var finish = new CountDownLatch(1);
+        var recovery = service((id, trace) -> { throw new AssertionError("Already admitted"); }, (input, trace) -> {
+            assertFalse(TransactionSynchronizationManager.isActualTransactionActive());
+            assertEquals(original.transactionId(), input.transactionId());
+            assertEquals(original.customerId(), input.customerId());
+            assertEquals(original.features(), input.features());
+            calls.incrementAndGet();
+            entered.countDown();
+            await(finish);
+            return decision;
+        });
+        var retryDelay = Duration.ofSeconds(30);
+        recovery.recoverOne(retryDelay);
+        assertEquals(0, calls.get());
+        String ageAttempt = "UPDATE idempotency_keys SET last_attempt_at = now() - interval '1 hour' WHERE idempotency_key = ?";
+        jdbc.update(ageAttempt, key);
+        try (var executor = Executors.newSingleThreadExecutor()) {
+            var first = executor.submit(() -> recovery.recoverOne(retryDelay));
+            try {
+                await(entered);
+                jdbc.update(ageAttempt, key);
+                recovery.recoverOne(retryDelay);
+                assertCode(IN_PROGRESS, () -> recovery.evaluate(key, original, "client-retry"));
+            } finally {
+                finish.countDown();
+            }
+            first.get(5, TimeUnit.SECONDS);
+        }
+        assertEquals("PENDING_REVIEW", status(original.transactionId()));
+        recovery.recoverOne(retryDelay);
+        // The client can replay its original nanosecond timestamp even though PostgreSQL stores microseconds.
+        assertEquals(decision, recovery.evaluate(key, original, "client-retry"));
+        assertEquals(1, calls.get());
+        assertEquals(1, count("transactions"));
     }
 
     private static ReviewCompleted review(String transaction, long caseId, String decision) {
