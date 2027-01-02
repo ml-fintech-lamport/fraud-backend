@@ -24,7 +24,9 @@ was read in the code and configuration of `main` (2027-01-02). Rule to test tabl
 ## Demo script (about 8 minutes)
 
 Use the team demo (`python3 scripts/team_demo.py`, see `BACKEND_DELIVERY.md`). Gateway: `http://localhost:18080`,
-management port: `http://localhost:19090`. Passwords come from your own `.env`: never type them in a command line that
+management port: `http://localhost:19090`. On Windows, run everything in WSL2: the start script does not work in
+PowerShell. Steps 1 to 6 were run on 2027-01-02 on Windows with WSL2 and Docker Desktop; steps 7 to 12 were not.
+Passwords come from your own `.env`: never type them in a command line that
 is kept in the shell history, and never show them on screen. The commands below read them with `read -rs`.
 
 ```bash
@@ -43,8 +45,8 @@ ANALYST=$(login analyst1@bank.internal "$ANALYST_PW" | jq -r .accessToken)
 | 2. No token | `curl -i $GW/api/v1/customers/C-1` | `401` in the common error format, with `X-Trace-Id` | GW-R2, GW-R6 |
 | 3. Wrong role | `curl -i -H "Authorization: Bearer $ANALYST" $GW/api/v1/audit` | `403` | GW-R4 |
 | 4. Unknown path | `curl -i -H "Authorization: Bearer $ADMIN" $GW/api/v1/unknown` | `403`, not routed | GW-R1 |
-| 5. Internal route | `curl -i -H "Authorization: Bearer $ADMIN" $GW/internal/alerts` | `403`, the request never reaches the service | NOT-R7 |
-| 6. Quota | send 12 logins with an **unknown** email: `for i in $(seq 12); do curl -s -o /dev/null -w '%{http_code}\n' -X POST $GW/api/v1/auth/login -H 'Content-Type: application/json' -d '{"email":"nobody@example.test","password":"x"}'; done` | `401` for the first ten, then `429` with `Retry-After` | GW-R8, AUTH-R3 |
+| 5. Internal route | `curl -i -H "Authorization: Bearer $ADMIN" $GW/internal/alerts` | `404`, the request never reaches the service (other `/internal/**` paths answer `403`) | NOT-R7 |
+| 6. Quota | send 12 logins with an **unknown** email: `for i in $(seq 12); do curl -s -o /dev/null -w '%{http_code}\n' -X POST $GW/api/v1/auth/login -H 'Content-Type: application/json' -d '{"email":"nobody@example.test","password":"x"}'; done` | `401`, then `429` with `Retry-After`. The quota is 10 per minute and the real logins of step 1 count in it, so `429` comes before the eleventh call | GW-R8, AUTH-R3 |
 | 7. Decisions | in the console, **Simulator, Known cases**, run `block` and `review` | two transactions; the `review` one opens a case | A's flow |
 | 8. Notification | `curl -s -H "Authorization: Bearer $ANALYST" "$GW/api/v1/notifications?unread=true"` | a `BLOCK` and a `REVIEW` notification (with `caseId`) | NOT-R1, NOT-R6 |
 | 9. Audit | `curl -s -H "Authorization: Bearer $ADMIN" $GW/api/v1/audit/transactions/<transactionId>` | the history in time order, no e-mail, no feature values | AUD-R4, AUD-R9 |

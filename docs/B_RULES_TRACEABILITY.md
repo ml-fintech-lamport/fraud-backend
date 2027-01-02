@@ -11,12 +11,12 @@ Legend: **Yes** the rule has a test that checks it. **Partly** a test covers one
 
 | Service | Rules | Yes | Partly | No test |
 | --- | --- | --- | --- | --- |
-| Gateway (GW) | 16 | 9 | 1 | 6 |
+| Gateway (GW) | 16 | 10 | 1 | 5 |
 | Auth (AUTH) | 15 | 9 | 5 | 1 |
 | Customer (CUS) | 15 | 10 | 3 | 2 |
 | Audit (AUD) | 13 | 9 | 2 | 2 |
 | Notification (NOT) | 15 | 7 | 6 | 2 |
-| **Total** | **74** | **44** | **17** | **13** |
+| **Total** | **74** | **45** | **17** | **12** |
 
 ## Gateway (`GatewaySecurityTest`, `ClientIpResolverTest`, `RateLimiterTest`)
 
@@ -25,7 +25,7 @@ Legend: **Yes** the rule has a test that checks it. **Partly** a test covers one
 | GW-R1 | Yes | `unknown_paths_are_denied_even_with_a_valid_admin_token` |
 | GW-R2 | Yes | `request_without_token_gets_401_in_the_common_format_with_a_trace_id` |
 | GW-R3 | Yes | `forged_tokens_are_rejected_and_never_reach_the_service` (unknown `kid`, no `kid`, `alg: none`) |
-| GW-R4 | No test | `/api/v1/audit/**` needs `ADMIN` in `SecurityConfig`, but no gateway test sends an `ANALYST` there (audit-service tests its own `403`) |
+| GW-R4 | Yes | `excluded_routes_are_not_exposed` (`ANALYST` on `/api/v1/audit`: `403`); audit-service tests its own `403` too |
 | GW-R5 | Yes | `identity_headers_sent_by_the_client_never_reach_the_service`, `valid_token_is_routed_and_forwarded_unchanged` |
 | GW-R6 | Yes | `invalid_trace_id_is_replaced_and_a_valid_one_is_kept` |
 | GW-R7 | Yes | `per_user_quota_returns_429_with_retry_after_without_affecting_other_users`, `system_role_has_a_higher_quota` |
@@ -107,7 +107,7 @@ Legend: **Yes** the rule has a test that checks it. **Partly** a test covers one
 | NOT-R4 | No test | no test with the e-mail channel down |
 | NOT-R5 | Partly | `unreadCountAndMarkAsRead`; marking twice is not tested |
 | NOT-R6 | Yes | `unreadCountAndMarkAsRead`, `invalidPagingAndFiltersAreRefusedWith400` |
-| NOT-R7 | Yes | `webhookRefusesRequestsWithoutTheSharedSecret`; the gateway test `internal_routes_are_never_reachable_through_the_gateway` covers the route |
+| NOT-R7 | Yes | `webhookRefusesRequestsWithoutTheSharedSecret`; through the gateway, `scripts/verify_http_integration.py` checks the `404` on `/internal/alerts` (run by hand, not in CI) |
 | NOT-R8 | Yes | `resolvedAlertsAreIgnored` |
 | NOT-R9 | Partly | `sameAlertAlwaysGetsTheSameEventIdSoDuplicatesAreIgnored`, `webhookStoresAFiringAlertOnlyOnce...`; a new start date giving a new notification is not tested |
 | NOT-R10 | Partly | `emailsAreRedactedAndControlCharactersRemoved`; the `<script>` case is not tested (the display is the frontend's job) |
@@ -126,9 +126,7 @@ Legend: **Yes** the rule has a test that checks it. **Partly** a test covers one
    The rows only grow. The only scheduled job of B is the notification purge.
 3. **The gateway tests turn the management port off**, so the port `9090`, the readiness group and CORS are never
    exercised. A small test would close GW-R13, GW-R15 and GW-R16.
-4. **NOT-R7 expects `404` for a call through the gateway; the gateway answers `403`** (`denyAll`, checked by
-   `internal_routes_are_never_reachable_through_the_gateway`). Change the rule text or the behaviour.
-5. **AUTH-R13 says three initial accounts**; the service now creates four (the service account of
+4. **AUTH-R13 says three initial accounts**; the service now creates four (the service account of
    transaction-service). Update the rule text or the test name.
 
 The tests that need a database use Testcontainers, so running them needs Docker.

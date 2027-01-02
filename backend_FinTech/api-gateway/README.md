@@ -19,7 +19,8 @@ Single public entry point of the platform. It checks the JWT, applies quotas, ad
 | `/api/v1/notifications/**` | notification-service | `ANALYST`, `ADMIN` |
 | `/api/v1/audit/**`, `/api/v1/simulator/**` | audit-service, simulator-control | `ADMIN` |
 | `/api/v1/transactions/**`, `/api/v1/review-cases/**`, `/api/v1/decision-rules/**` | A's services | token required, fine rules in the service |
-| anything else | none | refused (`denyAll`) |
+| `/internal/alerts` | none | refused (`404`, as if it did not exist) |
+| anything else | none | refused (`403`, `denyAll`) |
 
 ## Configuration
 
